@@ -1,0 +1,75 @@
+# Smoke/timing run for the renewables pipeline with the frozen csfs_balanced config.
+# Cheapest asset (pv station05, ~5.3k rows) + forecast_available (28 features).
+name: smoke/wind-T11_lgbm_n-13_digital_twin_csfs-balanced
+
+# Data splitting
+test_ratio: 0.25
+gap: "1D"
+
+# Parallelism and randomness
+n_jobs: 2
+random_seed: 42
+
+# Resource management
+min_memory_bytes: 20000000000
+
+# Experiment management
+overwrite: true
+dry_run: false
+
+dataset:
+  domain: wind
+  asset_id: "T11"
+  type: "digital_twin"
+
+model:
+  name: lgbm
+
+feature_selection:
+  method: CSFS
+  direction: backward
+  clustering:
+    method: hierarchical
+    group_size: 3
+    distance: pearson
+    linkage: average
+    edge_threshold: null
+    resolution: null
+    distance_sample_size: null
+  val_ratio: 0.333333
+  fast_mode: true
+  resume_at_iteration: null
+  n_features: 13  # ~25% of 51 digital_twin features
+  non_inferiority:
+    test: bootstrap_quantile
+    margin: 0.02
+    margin_mode: relative
+    anchor: best
+    alpha: 0.05
+    alpha_adjustment: none
+
+hpo:
+  mode: "per_iteration"
+  feature_level_mode: "off"
+  time_budget: null
+  max_iter: 25
+  early_stop: true
+  train_time_limit: 60
+
+warm_start:
+  enabled: false
+  time_budget: null
+  max_iter: null
+  early_stop: true
+
+evaluation:
+  cv: false
+  n_folds: null
+  bootstrapping: true
+  n_bootstrap_samples: 100
+  n_test_fits: 10
+
+report:
+  exclude_figures: false
+  exclude_latex: false
+  exclude_csv: false

@@ -1,0 +1,20 @@
+# sha256 of the raw input files the code reads (issue 04). Check from $DATASETS_DIR:
+#   cd $DATASETS_DIR && sha256sum -c <repo>/paper/dataset_checksums.sha256
+# EDP *.parquet files are caches the loader writes on first use; PVOD/McClear is not read.
+8caf93d656867c23b8a65f37d5ea13ba6e6b84e409d7162bcf0521e8f8993c1f  edp/Wind-Turbine-SCADA-signals-2016.xlsx
+32008fbb8527201c574b3b524ae396a96678c62e3abea529c83197e34f5ec1a8  edp/Wind-Turbine-SCADA-signals-2017.xlsx
+2243b27eb93faea87b027dfbf20a2eb69b20b53c58bca39c908c4d6f61f11538  edp/Onsite-MetMast-SCADA-data-2016.xlsx
+b183864733d8cf5873f965615c6503a2c199ee7e286620e0d77efc6d28127500  edp/Onsite-MetMast-SCADA-data-2017.xlsx
+d0380adc9850594305038552b6bb99f3b488201c00dc09e9f78cda5b6cded6fb  edp/Historical-Failure-Logbook-2016.xlsx
+57150326d46bf5888b3b566cba9ae17abb7a21e8e5aedcca1f4c8824fc701deb  edp/opendata-wind-failures-2017.xlsx
+d148eaeab2000223684449dc83a1d77843668a81e3ad483e4a7c9cda06023544  PVOD/metadata.csv
+d2bbc9f43c657d311df92b47b9d022679be9e47a8937dd7ab18d76e50cf47235  PVOD/station00.csv
+a3229d0d3b92e10e8db7563617ac219bda6c7359c613cc8998d778ca291bc12a  PVOD/station01.csv
+fe550d5d954e814145f1697152363e839ad37d0d17348dd4bc585ea9d5631c53  PVOD/station02.csv
+bf8dfc5bd17862be096d1cc03f161453c2271aac7dda9931b6ff77d2478fe20a  PVOD/station03.csv
+2af8185aa844fbbcf6362c6a04db3fabde05c9e1cba7ee75dc29ad4748603afa  PVOD/station04.csv
+457ff923e93d29a43f4882080499e0a75c2e22a093899664a23398f921adf126  PVOD/station05.csv
+ce1b2407b4a746c01d3068fc1c9235386403325186a3a6e2ee0f3ed6714a4a2e  PVOD/station06.csv
+7dbc227ba7785c609b3ebcec0dfdd04c59e38dfc881f57779e96b4ad2e05d60d  PVOD/station07.csv
+e0e68fb2c8f8f2357414de52fce85a9b7711a227c7c1473e9c163447fece1662  PVOD/station08.csv
+2622e5c5324891a163ea0af3ee20656fb8924fc94677916a2852c4a4d35f1fec  PVOD/station09.csv

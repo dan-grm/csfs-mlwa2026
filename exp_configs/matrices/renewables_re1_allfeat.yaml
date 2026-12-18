@@ -1,0 +1,56 @@
+# RE1 - all-features reference: mutual_info with n_features = full feature count
+# (selects everything) -> downstream test-fit gives the all-features baseline used
+# for perf_vs_all. Feature counts are the lgbm (raw-circular) view:
+# wind-fa 15, wind-dt 46, pv-fa 20, pv-dt 37. 84 runs.
+defaults:
+  - ../base.yaml
+
+dimensions:
+  random_seed: [42, 43, 44]
+  n_jobs: 2
+  min_memory_bytes: 20000000000
+
+  dataset:
+    domain: [wind, pv]
+    asset_id: [T01, T06, T07, T11, "00", "01", "02", "03", "04", "05", "06", "07", "08", "09"]
+    type: [forecast_available, digital_twin]
+
+  model:
+    name: lgbm
+
+  feature_selection:
+    clustering:
+      method: null
+    method: mutual_info
+    direction: null
+    n_features: [15, 46, 20, 37]
+
+  hpo:
+    mode: "off"
+
+constraints:
+  - when: { dataset.domain: wind }
+    then: { dataset.asset_id: [T01, T06, T07, T11] }
+    else: { dataset.asset_id: ["00", "01", "02", "03", "04", "05", "06", "07", "08", "09"] }
+  - when: { dataset.domain: wind, dataset.type: forecast_available }
+    then: { feature_selection.n_features: 15 }
+  - when: { dataset.domain: wind, dataset.type: digital_twin }
+    then: { feature_selection.n_features: 46 }
+  - when: { dataset.domain: pv, dataset.type: forecast_available }
+    then: { feature_selection.n_features: 20 }
+  - when: { dataset.domain: pv, dataset.type: digital_twin }
+    then: { feature_selection.n_features: 37 }
+
+naming:
+  separator: "_"
+  base_parts:
+    - field: dataset.domain
+      template: "renewables/re1/{value}"
+    - field: dataset.asset_id
+      join_with: "-"
+    - field: model.name
+    - field: dataset.type
+    - field: feature_selection.method
+      template: "allfeat"
+    - field: random_seed
+      template: "seed-{value}"

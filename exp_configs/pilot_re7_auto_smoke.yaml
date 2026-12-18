@@ -1,0 +1,77 @@
+# RE7 smoke: n_val_folds "auto" end-to-end integration. On pv (train span < 365D) the
+# history gate must resolve K=1 (log line "n_val_folds='auto': ...") and the run must
+# behave exactly like plain adaptive CSFS.
+name: renewables/re7_pilot/pv-00_lgbm_forecast_available_csfs-auto-smoke_seed-42
+
+test_ratio: 0.25
+gap: "1D"
+max_datetime: null
+
+n_jobs: 2
+random_seed: 42
+
+min_memory_bytes: 20000000000
+
+overwrite: true
+dry_run: false
+
+dataset:
+  domain: pv
+  asset_id: "00"
+  type: "forecast_available"
+
+model:
+  name: lgbm
+
+feature_selection:
+  method: CSFS
+  direction: backward
+  clustering:
+    method: hierarchical
+    group_size: 3
+    distance: pearson
+    linkage: average
+    edge_threshold: null
+    resolution: null
+    distance_sample_size: null
+  val_ratio: 0.333333
+  fast_mode: true
+  resume_at_iteration: null
+  n_features: 2
+  early_stopping: true
+  collapse_redundant: false
+  non_inferiority:
+    test: bootstrap_quantile
+    margin: 0.02
+    margin_mode: relative
+    anchor: best
+    alpha: 0.05
+    alpha_adjustment: none
+    n_val_folds: "auto"
+    seasonal_period: "365D"
+
+hpo:
+  mode: "per_iteration"
+  feature_level_mode: "off"
+  time_budget: null
+  max_iter: 25
+  early_stop: true
+  train_time_limit: 60
+
+warm_start:
+  enabled: false
+  time_budget: null
+  max_iter: null
+  early_stop: true
+
+evaluation:
+  cv: false
+  n_folds: null
+  bootstrapping: true
+  n_bootstrap_samples: 100
+  n_test_fits: 10
+
+report:
+  exclude_figures: false
+  exclude_latex: false
+  exclude_csv: false

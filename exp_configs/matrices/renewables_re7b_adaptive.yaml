@@ -1,0 +1,78 @@
+# RE7b (K=1 arm) - adaptive CSFS at the RE6 rolling-origin windows A/B (wind only).
+# Together with the K=3 arm (renewables_re7b_adaptive_robust.yaml) and the existing
+# window-C runs (RE4 csfs-balanced-adaptive = K=1, RE7a csfs-adaptive-robust = K=3),
+# this gives adaptive-mode K=1 vs K=3 in all three windows - an empirical test of the
+# history-gated "auto" rule (n_val_folds: auto) rather than an assumption that RE6's
+# fixed-budget window-B regression transfers to adaptive mode (it may not: adaptive
+# mode is never forced to remove features the stricter gate rejects).
+# Method name kept as csfs-balanced-adaptive for consistency with RE4.
+# 4 assets x 2 types x 2 windows x 2 seeds = 32 runs.
+defaults:
+  - ../base.yaml
+
+dimensions:
+  random_seed: [42, 43]
+  n_jobs: 2
+  min_memory_bytes: 20000000000
+
+  max_datetime: ["2016-12-31 12:00:00+00:00", "2017-07-02 06:00:00+00:00"]
+  test_ratio: [0.5, 0.3333333333333333]
+
+  dataset:
+    domain: wind
+    asset_id: [T01, T06, T07, T11]
+    type: [forecast_available, digital_twin]
+
+  model:
+    name: lgbm
+
+  feature_selection:
+    method: CSFS
+    direction: backward
+    clustering:
+      method: hierarchical
+      group_size: 3
+      distance: pearson
+      linkage: average
+    n_features: 2
+    early_stopping: true
+    non_inferiority:
+      test: bootstrap_quantile
+      margin: 0.02
+      margin_mode: relative
+      anchor: best
+      alpha: 0.05
+      alpha_adjustment: none
+      n_val_folds: 1
+
+  hpo:
+    mode: per_iteration
+
+constraints:
+  - when: { max_datetime: "2016-12-31 12:00:00+00:00" }
+    then: { test_ratio: 0.5 }
+  - when: { max_datetime: "2017-07-02 06:00:00+00:00" }
+    then: { test_ratio: 0.3333333333333333 }
+
+naming:
+  separator: "_"
+  base_parts:
+    - field: dataset.domain
+      template: "renewables/re7/{value}"
+    - field: dataset.asset_id
+      join_with: "-"
+    - field: model.name
+    - field: dataset.type
+    - field: feature_selection.method
+      template: "csfs-balanced-adaptive"
+    - field: random_seed
+      template: "seed-{value}"
+  conditional_parts:
+    - when: { max_datetime: "2016-12-31 12:00:00+00:00" }
+      parts:
+        - field: max_datetime
+          template: "window-A"
+    - when: { max_datetime: "2017-07-02 06:00:00+00:00" }
+      parts:
+        - field: max_datetime
+          template: "window-B"

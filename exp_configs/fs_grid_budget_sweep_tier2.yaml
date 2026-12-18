@@ -1,0 +1,36 @@
+# =============================================================================
+# E1 Tier-2 - coarse budget sweep on the EXPENSIVE real datasets.
+# Only 2 budgets and the core task-agnostic methods (no literature baselines: they are
+# regression-only and slow; their budget behaviour is covered on Tier-1 regression).
+# Purpose: confirm the ordering also holds at multiple budgets on the headline datasets,
+# not just the cheap ones.
+#
+# COST WARNING: low budgets are the expensive end of backward elimination, and SFS on
+# otto/helena at 0.15 is the dominant cost. Trim those cells (or drop sfs_backward here)
+# if the dry-run total is too large.
+#
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_budget_sweep_tier2.yaml --workers 64
+# =============================================================================
+
+results_dir: fs_benchmark_results/budget_sweep
+eval_models: [lgbm, linear]
+model: lgbm
+n_bootstrap: 100
+seeds: [42, 43, 44]
+budgets: [0.15, 0.40]   # coarse 2-point sweep
+
+datasets:
+  - {name: year,      task: regression,     max_rows: 100000}
+  - {name: covertype, task: classification, max_rows: 100000, scoring: macro_f1}
+  - {name: jannis,    task: classification, scoring: macro_f1}
+  - {name: otto,      task: classification, max_rows: 100000, scoring: macro_f1}
+  - {name: helena,    task: classification}
+  - {name: microsoft, task: regression,     max_rows: 100000}
+  - {name: higgs,     task: classification, max_rows: 100000}
+
+configs:
+  - {name: csfs_balanced, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative, ni-anchor: best}}
+  - {name: csfs_fast,     fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.05, ni-margin-mode: relative, collapse-redundant: true}}
+  - {name: sfs_backward,  fs_method: SFS,         args: {}}
+  - {name: filter_fvalue,  fs_method: f_value,     args: {}}
+  - {name: filter_mutinfo, fs_method: mutual_info, args: {}}

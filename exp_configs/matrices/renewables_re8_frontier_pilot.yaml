@@ -1,0 +1,75 @@
+# RE8 pilot - full backward-elimination frontier (per-count accuracy curve).
+# See exp_configs/RE8_FRONTIER_PLAN.md for the design.
+#
+# Purpose (pilot): measure per-asset wall-clock (go/no-go on the full 14x3 matrix),
+# removal-order agreement across the 3 outer seeds (path-stability evidence), and curve
+# legibility. Two cells bracket the cost extremes:
+#   - wind T07 digital_twin  (51-feature view -> the expensive corner)
+#   - pv   station05 forecast_available (smallest station, ~20-feature view -> cheap corner)
+#
+# One launcher job = one (asset, type, seed) = the WHOLE curve (warm descent, all K). K is
+# swept inside the job, so there is deliberately NO n_features dimension. n_features here is
+# the descent FLOOR (2). The sweep does its own repeated HPO; hpo.mode is ignored.
+#
+# Selection uses the RE5 environment-robust gate (n_val_folds: 3, expanding windows) so the
+# frontier's removal ordering is robust to the wind calendar-memorisation trap and directly
+# comparable to RE1/RE5. Removal at each step is decided on the MEDIAN over n_repeats HPO
+# draws (reproducible-in-expectation; a single bad HPO cannot steer the path-dependent descent).
+defaults:
+  - ../base.yaml
+
+dimensions:
+  random_seed: [42, 43, 44]
+  # n_jobs drives the launcher's taskset pin (it allocates n_jobs cores per job), so it must
+  # cover the sweep's intra-job parallelism below. 32 = the agreed core cap; run one cell at
+  # a time (launcher --max-cpus 32).
+  n_jobs: 32
+  min_memory_bytes: 20000000000
+
+  dataset:
+    domain: [wind, pv]
+    asset_id: [T07, "05"]
+    type: [digital_twin, forecast_available]
+
+  model:
+    name: lgbm
+
+  feature_selection:
+    method: SFS
+    direction: backward
+    sweep: full
+    n_repeats: 5
+    # The two phases of a step run sequentially, so each may use the full core budget.
+    # Scan is the dominant cost (~7x HPO at K~44); HPO has only n_repeats*n_val_folds=15
+    # independent searches, so more than 15 workers there would idle.
+    candidate_workers: 32
+    hpo_workers: 15
+    n_features: 2  # descent floor
+    clustering:
+      method: singletons  # unused by the sweep; set to satisfy the base schema
+    non_inferiority:
+      n_val_folds: 3
+
+  hpo:
+    mode: "off"  # ignored by the sweep (it runs its own repeated HPO via automl settings)
+    max_iter: 25
+    train_time_limit: 60
+
+constraints:
+  - when: { dataset.domain: wind }
+    then: { dataset.asset_id: [T07], dataset.type: [digital_twin] }
+    else: { dataset.asset_id: ["05"], dataset.type: [forecast_available] }
+
+naming:
+  separator: "_"
+  base_parts:
+    - field: dataset.domain
+      template: "renewables/re8_frontier/{value}"
+    - field: dataset.asset_id
+      join_with: "-"
+    - field: model.name
+    - field: dataset.type
+    - field: feature_selection.method
+      template: "sfs-backward-frontier"
+    - field: random_seed
+      template: "seed-{value}"

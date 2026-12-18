@@ -1,0 +1,85 @@
+# RE3 - clustering-strategy ablation on renewables (reviewer pt 3).
+# csfs_balanced NI settings held fixed; only the clustering axis varies:
+#   kmedoids/distance_correlation, feature_importance, random  (group_size 3),
+#   singletons (no grouping -> isolates the clustering contribution).
+# The hierarchical/pearson default comes from RE1 (same assets/seeds/budgets).
+# Assets: 2 turbines (T01, T11) + 3 stations (00, 03, 07), both feature-set types.
+# 4 variants x 5 assets x 2 types x 3 seeds = 120 runs.
+defaults:
+  - ../base.yaml
+
+dimensions:
+  random_seed: [42, 43, 44]
+  n_jobs: 2
+  min_memory_bytes: 20000000000
+
+  dataset:
+    domain: [wind, pv]
+    asset_id: [T01, T11, "00", "03", "07"]
+    type: [forecast_available, digital_twin]
+
+  model:
+    name: lgbm
+
+  feature_selection:
+    method: CSFS
+    direction: backward
+    clustering:
+      method: [kmedoids, feature_importance, random, singletons]
+      group_size: [3, null]
+      distance: [distance_correlation, null]
+    n_features: [4, 5, 9, 12]
+    non_inferiority:
+      test: bootstrap_quantile
+      margin: 0.02
+      margin_mode: relative
+      anchor: best
+      alpha: 0.05
+      alpha_adjustment: none
+
+  hpo:
+    mode: per_iteration
+
+constraints:
+  # Domain <-> asset pairing
+  - when: { dataset.domain: wind }
+    then: { dataset.asset_id: [T01, T11] }
+    else: { dataset.asset_id: ["00", "03", "07"] }
+
+  # Clustering-variant wiring (each method gets exactly the params it needs)
+  - when: { feature_selection.clustering.method: kmedoids }
+    then:
+      feature_selection:
+        clustering: { group_size: 3, distance: distance_correlation }
+  - when: { feature_selection.clustering.method: [feature_importance, random] }
+    then:
+      feature_selection:
+        clustering: { group_size: 3, distance: null }
+  - when: { feature_selection.clustering.method: singletons }
+    then:
+      feature_selection:
+        clustering: { group_size: null, distance: null }
+
+  # Budgets (25%, lgbm view) - same as RE1
+  - when: { dataset.domain: wind, dataset.type: forecast_available }
+    then: { feature_selection.n_features: 4 }
+  - when: { dataset.domain: wind, dataset.type: digital_twin }
+    then: { feature_selection.n_features: 12 }
+  - when: { dataset.domain: pv, dataset.type: forecast_available }
+    then: { feature_selection.n_features: 5 }
+  - when: { dataset.domain: pv, dataset.type: digital_twin }
+    then: { feature_selection.n_features: 9 }
+
+naming:
+  separator: "_"
+  base_parts:
+    - field: dataset.domain
+      template: "renewables/re3/{value}"
+    - field: dataset.asset_id
+      join_with: "-"
+    - field: model.name
+    - field: dataset.type
+    - field: feature_selection.clustering.method
+      template: "csfs-balanced-{value}"
+    - field: random_seed
+      template: "seed-{value}"

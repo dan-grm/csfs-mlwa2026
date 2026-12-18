@@ -1,0 +1,132 @@
+# Global defaults for experiments
+name: ???  # Required: experiment name
+
+# Data splitting
+test_ratio: 0.25
+gap: "1D"
+max_datetime: null  # optional ISO timestamp; truncates the timeline before the test_ratio split (rolling-origin stress tests)
+
+# Parallelism and randomness
+n_jobs: 2
+random_seed: 42
+
+# Resource management
+min_memory_bytes: 20000000000
+
+# Experiment management
+overwrite: false
+dry_run: false
+
+dataset:
+  domain: ???  # Required: wind or pv
+  asset_id: ???  # Required
+  type: ???  # forecast_available, digital_twin, or literature_{minimal,typical}_{fa,dt}
+  # (literature sets: the features wind/PV papers typically use, within the fa/dt scenario;
+  # wind's _fa and _dt sets coincide, so only run _fa for wind)
+  # Turbine availability filter (wind only; PV has no filter): 'drop' removes rows where the
+  # turbine is stopped (feathered / standing rotor) in operating wind, from train+val and
+  # test, after the temporal split. 'none' keeps every row.
+  availability_filter: none  # none or drop
+  availability:  # wind thresholds for the stopped-turbine mask
+    cut_in: 4.0  # m/s
+    cut_out: 25.0  # m/s; rows above stay (storm shutdowns are weather-driven)
+    pitch_stop: 60.0  # deg; blade pitch at or above = feathered
+    rpm_stop: 1.0  # rotor RPM below = standing
+
+# Model configuration
+model:
+  name: ???  # Required: mlp, lgbm, gp, xgboost, rf, ft_transformer, torch_mlp
+
+# Feature selection
+feature_selection:
+  method: ???  # Required: SFS, CSFS, mutual_info, f_value, RF_FI, mrmr, boruta, powershap, stability
+  direction: ???  # forward or backward (required for SFS/CSFS)
+  # Clustering (CSFS only). All hyperparameters are explicit: each method requires
+  # exactly the parameters listed; inapplicable ones must stay null
+  # (see src/feature_selection/clustering.py).
+  clustering:
+    method: ???  # singletons, random, feature_importance, hierarchical, kmedoids, community, varclus
+    group_size: null  # k = ceil(n_features / group_size); required for random, feature_importance, hierarchical, kmedoids, varclus
+    distance: null  # pearson, spearman, kendall, mutual_info, distance_correlation, shap; required for hierarchical, kmedoids, community
+    linkage: null  # median, average, complete; required for hierarchical
+    edge_threshold: null  # minimum feature similarity for a graph edge; required for community
+    resolution: null  # Louvain resolution (higher -> more, smaller communities); required for community
+    distance_sample_size: null  # optional row subsample for the distance estimation (null = all rows)
+  val_ratio: 0.333333
+  fast_mode: true
+  resume_at_iteration: null
+  n_features: ???  # Required (for sweep='full' this is the descent floor)
+  # RE8 frontier sweep (see exp_configs/RE8_FRONTIER_PLAN.md). When 'full', run one warm
+  # backward-elimination descent from all features to n_features, recording every K, instead
+  # of the normal single-budget FS + test-fit. Ignores hpo.mode (does its own repeated HPO).
+  sweep: null  # null (normal single-budget run) or 'full'
+  n_repeats: 5  # sweep only: HPO repeats per count; removal decided on the median over repeats
+  candidate_workers: 1  # sweep only: threads for the per-step candidate scan (1 = sequential)
+  hpo_workers: 1  # sweep only: threads for the per-step HPO searches (n_repeats * n_val_folds independent runs)
+  # CSFS only: stop as soon as no further removal is non-inferior (n_features acts as a floor),
+  # letting CSFS determine its own feature count.
+  early_stopping: false
+  # CSFS only: enable the cluster-collapse tier (keep only a cluster representative when no
+  # whole-cluster removal passes the NI test).
+  collapse_redundant: false
+  # Non-inferiority test for safe cluster removal/addition (see src/feature_selection/stat_tests.py)
+  non_inferiority:
+    test: bootstrap_quantile  # bootstrap_quantile, t_test, wilcoxon
+    margin: 0.0  # non-inferiority margin delta (>= 0)
+    margin_mode: absolute  # absolute (score units) or relative (fraction of |median(baseline score)|)
+    anchor: moving  # moving (previous set), original (static full-feature set), best (high-water mark)
+    alpha: 0.05  # significance level
+    alpha_adjustment: none  # none or bonferroni (across candidates of one iteration)
+    # Environment-robust validation: number of temporally-disjoint validation windows.
+    # 1 = single temporal split (val_ratio). K > 1 = expanding-window folds; a candidate must
+    # pass the NI test in EVERY window (intersection-union test). CSFS only.
+    # "auto" gates K on training-history length: K=3 when the train span covers at least one
+    # seasonal_period (year-over-year memorization of periodic features possible), else K=1.
+    n_val_folds: 1  # int or "auto"
+    seasonal_period: "365D"  # pandas timedelta; only used when n_val_folds is "auto"
+  # Optional method-specific options for the baseline FS methods (mrmr, boruta, powershap, stability).
+  # Uncomment and adjust as needed; defaults are applied otherwise (see src/feature_selection/baselines.py).
+  # baseline:
+  #   relevance: mi          # mrmr: f or mi
+  #   max_iter: 100          # boruta
+  #   alpha: 0.05            # boruta / powershap significance level
+  #   max_depth: 7           # boruta
+  #   power_iterations: 10   # powershap
+  #   val_fraction: 0.2      # powershap
+  #   base_method: lasso     # stability: lasso or rf
+  #   n_subsamples: 50       # stability
+  #   sample_fraction: 0.5   # stability
+
+# Hyperparameter optimization
+hpo:
+  mode: ???  # on, off, per_iteration, per_feature_set
+  feature_level_mode: "off"
+  time_budget: null
+  max_iter: 25
+  early_stop: true
+  train_time_limit: 60
+
+# Warm start configuration
+warm_start:
+  enabled: false
+  time_budget: null
+  max_iter: null
+  early_stop: true
+
+# Evaluation
+evaluation:
+  cv: false
+  n_folds: null
+  bootstrapping: true
+  n_bootstrap_samples: 100
+  n_test_fits: 10
+  # Additionally log testing_available/<metric> on the available (non-stopped) test rows,
+  # e.g. to compare an unfiltered digital_twin run with a filtered forecast_available run.
+  available_subset_metrics: false
+
+# Report
+report:
+  exclude_figures: false
+  exclude_latex: false
+  exclude_csv: false
+

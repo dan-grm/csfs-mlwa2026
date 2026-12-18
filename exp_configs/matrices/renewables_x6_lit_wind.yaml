@@ -1,0 +1,55 @@
+# X6 (issue 10) - literature-standard feature sets, wind, forecast scenario.
+# PRE-REGISTRATION: the commit adding the X6 matrices fixes sets, assets, seeds and protocol
+# before any X6 run; expectations in .scratch/final-paper-experiments/issues/10-*.md
+# (all-features beats lit_typical by ~5-20% RMSE on wind fa; lit_minimal clearly worst).
+# Protocol = RE1 all-features (mutual_info with n_features = size of the set -> selects
+# everything; hpo off; same test-fit protocol). Wind literature sets are forecast-type inputs,
+# so availability_filter: drop (D7) - compared against the filtered wind-fa runs of issue 15.
+# Wind _fa == _dt, so only _fa runs. lgbm column counts (issue 02): minimal 1, typical 6.
+# 2 types x 4 turbines x 3 seeds = 24 runs.
+defaults:
+  - ../base.yaml
+
+dimensions:
+  random_seed: [42, 43, 44]
+  n_jobs: 2
+  min_memory_bytes: 20000000000
+
+  dataset:
+    domain: wind
+    asset_id: [T01, T06, T07, T11]
+    type: [literature_minimal_fa, literature_typical_fa]
+    availability_filter: drop
+
+  model:
+    name: lgbm
+
+  feature_selection:
+    clustering:
+      method: null
+    method: mutual_info
+    direction: null
+    n_features: [1, 6]
+
+  hpo:
+    mode: "off"
+
+constraints:
+  - when: { dataset.type: literature_minimal_fa }
+    then: { feature_selection.n_features: 1 }
+  - when: { dataset.type: literature_typical_fa }
+    then: { feature_selection.n_features: 6 }
+
+naming:
+  separator: "_"
+  base_parts:
+    - field: dataset.domain
+      template: "renewables/x6/{value}"
+    - field: dataset.asset_id
+      join_with: "-"
+    - field: model.name
+    - field: dataset.type
+    - field: feature_selection.method
+      template: "allfeat"
+    - field: random_seed
+      template: "seed-{value}"

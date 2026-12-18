@@ -1,0 +1,91 @@
+# RE6 - rolling-origin outer-evaluation stress test (csfs_balanced).
+#
+# Motivation: RE5 fixed the FS-internal calendar-feature failure via multi-window NI
+# validation, but both RE1 and RE5 still evaluate FINAL downstream performance on a
+# single outer test window (the dataset's last 25%, Jul-Dec 2017). This checks whether
+# conclusions hold when the outer test window is rotated to a different season.
+#
+# Reuses the timeline's 4 equal quarters (see renewables_re6_csfs_balanced_robust.yaml
+# header for exact per-turbine block boundaries, identical across T01/T06/T07/T11):
+#   block0 2016-01-01 -> 2016-07-01 18:00   block1 2016-07-01 18:00 -> 2016-12-31 12:00
+#   block2 2016-12-31 12:00 -> 2017-07-02 06:00   block3 2017-07-02 06:00 -> 2017-12-31
+#
+# W_A: train=block0 (6mo), test=block1 (Jul-Dec 2016)      -> max_datetime=end of block1, test_ratio=0.5
+# W_B: train=blocks0-1 (12mo), test=block2 (Jan-Jun 2017)  -> max_datetime=end of block2, test_ratio=1/3
+# W_C (=existing RE1 result, test=block3=Jul-Dec 2017) is NOT rerun here - reused from renewables/re1.
+#
+# Wind only (calendar effect concentrated there); both feature-set types; 2 seeds
+# (robustness check, not a headline result). 4 assets x 2 types x 2 windows x 2 seeds = 32 runs.
+defaults:
+  - ../base.yaml
+
+dimensions:
+  random_seed: [42, 43]
+  n_jobs: 2
+  min_memory_bytes: 20000000000
+
+  max_datetime: ["2016-12-31 12:00:00+00:00", "2017-07-02 06:00:00+00:00"]
+  test_ratio: [0.5, 0.3333333333333333]
+
+  dataset:
+    domain: wind
+    asset_id: [T01, T06, T07, T11]
+    type: [forecast_available, digital_twin]
+
+  model:
+    name: lgbm
+
+  feature_selection:
+    method: CSFS
+    direction: backward
+    clustering:
+      method: hierarchical
+      group_size: 3
+      distance: pearson
+      linkage: average
+    n_features: [4, 12]
+    non_inferiority:
+      test: bootstrap_quantile
+      margin: 0.02
+      margin_mode: relative
+      anchor: best
+      alpha: 0.05
+      alpha_adjustment: none
+
+  hpo:
+    mode: per_iteration
+
+constraints:
+  # Pair each window's max_datetime with its matching test_ratio (avoid the 2 invalid crosses)
+  - when: { max_datetime: "2016-12-31 12:00:00+00:00" }
+    then: { test_ratio: 0.5 }
+  - when: { max_datetime: "2017-07-02 06:00:00+00:00" }
+    then: { test_ratio: 0.3333333333333333 }
+
+  - when: { dataset.type: forecast_available }
+    then: { feature_selection.n_features: 4 }
+  - when: { dataset.type: digital_twin }
+    then: { feature_selection.n_features: 12 }
+
+naming:
+  separator: "_"
+  base_parts:
+    - field: dataset.domain
+      template: "renewables/re6/{value}"
+    - field: dataset.asset_id
+      join_with: "-"
+    - field: model.name
+    - field: dataset.type
+    - field: feature_selection.method
+      template: "csfs-balanced"
+    - field: random_seed
+      template: "seed-{value}"
+  conditional_parts:
+    - when: { max_datetime: "2016-12-31 12:00:00+00:00" }
+      parts:
+        - field: max_datetime
+          template: "window-A"
+    - when: { max_datetime: "2017-07-02 06:00:00+00:00" }
+      parts:
+        - field: max_datetime
+          template: "window-B"

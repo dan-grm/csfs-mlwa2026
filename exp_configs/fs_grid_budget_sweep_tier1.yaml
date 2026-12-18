@@ -1,0 +1,39 @@
+# =============================================================================
+# E1 Tier-1 - budget sweep on cheap + synthetic datasets (budget-robustness study)
+# See FROZEN_EXPERIMENT_PLAN.md. Goal: show the method ordering is independent of the
+# feature budget. Full 4-point sweep + all methods here, because these datasets are cheap.
+# Synthetics carry a known true count -> overlay it (perf plateau there = not cherry-picked).
+# Expensive real datasets are in fs_grid_budget_sweep_tier2.yaml (coarse 2-point sweep).
+#
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_budget_sweep_tier1.yaml --workers 64
+# =============================================================================
+
+results_dir: fs_benchmark_results/budget_sweep
+eval_models: [lgbm, linear]
+model: lgbm
+n_bootstrap: 100
+seeds: [42, 43, 44]
+budgets: [0.10, 0.25, 0.40, 0.55]   # fraction of n_features; runner expands over this
+
+datasets:
+  - {name: friedman1,              task: regression}
+  - {name: linear_redundant,       task: regression}
+  - {name: correlated_clusters_k2, task: regression}
+  - {name: correlated_clusters_k4, task: regression}
+  - {name: correlated_clusters_k8, task: regression}
+  - {name: diabetes,               task: regression}
+  - {name: california_housing,     task: regression}
+  - {name: house_16h,              task: regression,     scoring: neg_mae}
+  - {name: eye_movements,          task: classification}
+  - {name: gesture_phase,          task: classification, scoring: macro_f1}
+
+configs:
+  - {name: csfs_balanced, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative, ni-anchor: best}}
+  - {name: csfs_fast,     fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.05, ni-margin-mode: relative, collapse-redundant: true}}
+  - {name: sfs_backward,  fs_method: SFS,         args: {}}
+  - {name: filter_fvalue,  fs_method: f_value,     args: {}}
+  - {name: filter_mutinfo, fs_method: mutual_info, args: {}}
+  - {name: mrmr,      fs_method: mrmr,      tasks: [regression], args: {mrmr-relevance: mi}}
+  - {name: boruta,    fs_method: boruta,    tasks: [regression], args: {}}
+  - {name: powershap, fs_method: powershap, tasks: [regression], args: {powershap-iterations: 10}}
+  - {name: stability, fs_method: stability, tasks: [regression], args: {stability-base: lasso}}

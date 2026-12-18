@@ -1,0 +1,17 @@
+.venv
+.vscode
+.idea
+.github
+.env
+.DS_Store
+logs
+logs_backup
+sensitivity_results
+outputs
+*.pyc
+datasets
+fs_benchmark_results
+report
+
+# Local markdown issue tracker (docs/agents/issue-tracker.md)
+.scratch/

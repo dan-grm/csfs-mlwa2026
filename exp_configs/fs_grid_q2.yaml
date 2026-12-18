@@ -1,0 +1,92 @@
+# =============================================================================
+# Q2 - CSFS vs. existing feature-selection methods
+#
+# Goal: compare the locked CSFS config(s) against SFS, the filter methods, and the
+# literature baselines on selection quality (synthetic), downstream performance
+# (two model families), and runtime, across all datasets + multiple seeds.
+#
+# NOTE: the literature baselines (mrmr/boruta/powershap/stability) are regression-only
+# internally, so they are restricted to regression datasets via `tasks: [regression]`.
+# RF_FI is intentionally absent: it requires HPO to be on, which the benchmark runner
+# does not do.
+#
+# CSFS configs locked from the Q1 analysis (report/fs_q1, 2026-06-12). Q1 showed the
+# clustering axis (algorithm/distance/linkage/group size) is statistically flat: no
+# config differs from the anchor (paired Wilcoxon p >= 0.13, mean deltas <= 0.0013 vs.
+# seed noise ~0.01). The NI margin is the only axis with real effect: it trades
+# performance for large speedups (m0 ~103s -> m02rel ~14-57s -> m05rel+collapse ~8s,
+# with perf_vs_all dropping -0.021 -> -0.026 -> -0.027, the latter significant at
+# p=0.04). The three configs below therefore span the Pareto frontier's three regimes
+# (quality / balanced / fast) rather than crowning a within-noise "winner".
+#
+# Run with:
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_q2.yaml --dry-run
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_q2.yaml --workers 16
+# =============================================================================
+
+results_dir: fs_benchmark_results/q2
+eval_models: [lgbm, linear]
+model: lgbm
+n_bootstrap: 100
+seeds: [42, 43, 44, 45, 46]   # Tier-1 default; Tier-2 datasets override to 3 seeds
+
+datasets:
+  # --- Tier-1: synthetic ground truth (5 seeds) ---
+  - {name: friedman1,              task: regression,     n_features: 5}
+  - {name: linear_redundant,       task: regression,     n_features: 5}
+  - {name: correlated_clusters_k2, task: regression,     n_features: 4}
+  - {name: correlated_clusters_k4, task: regression,     n_features: 4}
+  - {name: correlated_clusters_k8, task: regression,     n_features: 4}
+  # --- Tier-1: small/medium real (5 seeds, budget = 25% of features) ---
+  # Per-dataset `scoring` overrides the task default (neg_rmse / accuracy) where that
+  # default would be misleading (see fs_grid_q1.yaml for house_16h / gesture_phase):
+  # - jannis: 4 classes, majority 46%, minority 2% -> accuracy ignores the minority
+  #   class almost entirely; macro_f1.
+  # - otto: 9 classes, 8:1 imbalance -> macro_f1.
+  # - covertype: 7 classes, majority ~49%, minority ~0.5% -> macro_f1.
+  # - helena: 100 classes but majority only ~6% -> accuracy is not degenerate, and
+  #   macro metrics over 100 classes (many with tiny support) are too noisy under the
+  #   bootstrap; keep accuracy.
+  # - higgs: balanced binary (53/47) -> accuracy.
+  - {name: diabetes,               task: regression,     n_features: 0.25}
+  - {name: california_housing,     task: regression,     n_features: 0.25}
+  - {name: house_16h,              task: regression,     n_features: 0.25, scoring: neg_mae}
+  - {name: eye_movements,          task: classification, n_features: 0.25}
+  - {name: gesture_phase,          task: classification, n_features: 0.25, scoring: macro_f1}
+  - {name: helena,                 task: classification, n_features: 0.25}
+  - {name: jannis,                 task: classification, n_features: 0.25, scoring: macro_f1}
+  # --- Tier-2: large real (3 seeds, capped at 100k rows) ---
+  - {name: year,                   task: regression,     n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+  - {name: covertype,              task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44], scoring: macro_f1}
+  - {name: higgs,                  task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+  - {name: otto,                   task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44], scoring: macro_f1}
+  # microsoft requires a manual MSLR-WEB10K download; uncomment once it is on disk:
+  - {name: microsoft,            task: regression,     n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+
+configs:
+  # ----- CSFS (locked configs from Q1) -----
+  # quality: the anchor (margin 0). Kept over the nominal Q1 table leader kmed_dcor_g3,
+  # which is within noise (p=0.13, 12/37 runs differ) and costlier on 100k-row data.
+  - {name: csfs_quality,  fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  # balanced: 2% relative margin with the high-water-mark anchor (ni-anchor: best).
+  # The Q3 validation (report/fs_q3_anchor_validation.png) showed the moving baseline
+  # let the 2% margin compound into cumulative drift on complementary-signal data;
+  # 'best' bounds that drift - closing ~60% of the year gap and ~75% of the covertype
+  # gap - while matching 'moving' to within seed noise (and ~1.1x runtime) on true
+  # redundancy. Cost: on complementary-signal datasets it takes quality-like careful
+  # steps, so it is slower there (a new Pareto point between moving-balanced and quality).
+  - {name: csfs_balanced, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative, ni-anchor: best}}
+  # fast: 5% relative margin + collapse, moving anchor (deliberately drift-prone - the
+  # speed-priority point that contrasts against balanced to show the anchor's effect).
+  - {name: csfs_fast,     fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.05, ni-margin-mode: relative, collapse-redundant: true}}
+
+  # ----- Wrapper / filter methods available for both tasks -----
+  - {name: sfs_backward, fs_method: SFS,         args: {}}
+  - {name: filter_fvalue,  fs_method: f_value,     args: {}}
+  - {name: filter_mutinfo, fs_method: mutual_info, args: {}}
+
+  # ----- Literature baselines (regression-only) -----
+  - {name: mrmr,      fs_method: mrmr,      tasks: [regression], args: {mrmr-relevance: mi}}
+  - {name: boruta,    fs_method: boruta,    tasks: [regression], args: {}}
+  - {name: powershap, fs_method: powershap, tasks: [regression], args: {powershap-iterations: 10}}
+  - {name: stability, fs_method: stability, tasks: [regression], args: {stability-base: lasso}}

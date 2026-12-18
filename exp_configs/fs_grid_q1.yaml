@@ -1,0 +1,92 @@
+# =============================================================================
+# Q1 - CSFS configuration screening (OFAT sweep around an anchor config)
+#
+# Goal: find which CSFS configurations are Pareto-optimal (runtime vs. predictive
+# performance / selection quality) and whether any is consistently best.
+#
+# Anchor config: hierarchical + pearson + average linkage + group_size 3 +
+#                bootstrap_quantile NI test + margin 0 (absolute) + collapse off.
+# Each block below varies ONE axis away from the anchor (the axes are ~orthogonal).
+#
+# Run with:
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_q1.yaml --dry-run
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_q1.yaml --workers 16
+# =============================================================================
+
+results_dir: fs_benchmark_results/q1
+eval_models: [lgbm, linear]      # downstream eval of the selected set (transfer check)
+model: lgbm                      # FS wrapper estimator
+n_bootstrap: 100
+seeds: [42, 43, 44, 45, 46]      # default (synthetic); real datasets override below
+
+datasets:
+  # --- Synthetic with ground truth (selection quality is the clean discriminator) ---
+  - {name: friedman1,             task: regression,     n_features: 5}
+  - {name: linear_redundant,      task: regression,     n_features: 5}
+  - {name: correlated_clusters_k2, task: regression,    n_features: 4}
+  - {name: correlated_clusters_k4, task: regression,    n_features: 4}
+  - {name: correlated_clusters_k8, task: regression,    n_features: 4}
+  # --- Cheap real datasets (runtime + downstream realism; budget = 25% of features) ---
+  # Per-dataset `scoring` overrides the task default (neg_rmse / accuracy) where that
+  # default would be misleading:
+  # - house_16h: heavy-tailed prices (skew 3.8, ex. kurtosis 20; the top 1% of samples
+  #   carry ~40% of the squared deviation) -> RMSE decisions are outlier-dominated; MAE.
+  # - gesture_phase: 5 classes, 3:1 imbalance (minorities ~10%) -> accuracy can rate a
+  #   selection that sacrifices minority classes as non-inferior; macro_f1.
+  # - california_housing (mild skew, capped target) and eye_movements (3 classes,
+  #   1.5:1) are well-behaved -> task defaults.
+  - {name: california_housing,    task: regression,     n_features: 0.25, seeds: [42, 43, 44]}
+  - {name: house_16h,             task: regression,     n_features: 0.25, seeds: [42, 43, 44], scoring: neg_mae}
+  - {name: eye_movements,         task: classification, n_features: 0.25, seeds: [42, 43, 44]}
+  - {name: gesture_phase,         task: classification, n_features: 0.25, seeds: [42, 43, 44], scoring: macro_f1}
+
+configs:
+  # ----- Anchor -----
+  - name: anchor_hier_pearson_avg_g3
+    fs_method: CSFS
+    args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile}
+
+  # ----- Axis 1: distance measure x algorithm (hierarchical / kmedoids) -----
+  - {name: hier_spearman_avg_g3, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: spearman,             clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: hier_kendall_avg_g3,  fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: kendall,              clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: hier_mi_avg_g3,       fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: mutual_info,          clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: hier_dcor_avg_g3,     fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: distance_correlation, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: hier_shap_avg_g3,     fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: shap,                 clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: kmed_pearson_g3,  fs_method: CSFS, args: {clustering-method: kmedoids, clustering-distance: pearson,              clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: kmed_spearman_g3, fs_method: CSFS, args: {clustering-method: kmedoids, clustering-distance: spearman,             clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: kmed_kendall_g3,  fs_method: CSFS, args: {clustering-method: kmedoids, clustering-distance: kendall,              clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: kmed_mi_g3,       fs_method: CSFS, args: {clustering-method: kmedoids, clustering-distance: mutual_info,          clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: kmed_dcor_g3,     fs_method: CSFS, args: {clustering-method: kmedoids, clustering-distance: distance_correlation, clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: kmed_shap_g3,     fs_method: CSFS, args: {clustering-method: kmedoids, clustering-distance: shap,                 clustering-group-size: 3, ni-test: bootstrap_quantile}}
+
+  # ----- Axis 2: clustering algorithm (distance=pearson where applicable) -----
+  - {name: singletons,   fs_method: CSFS, args: {clustering-method: singletons,          ni-test: bootstrap_quantile}}
+  - {name: random_g3,    fs_method: CSFS, args: {clustering-method: random,              clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: featimp_g3,   fs_method: CSFS, args: {clustering-method: feature_importance,  clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: varclus_g3,   fs_method: CSFS, args: {clustering-method: varclus,             clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: community_et07, fs_method: CSFS, args: {clustering-method: community, clustering-distance: pearson, clustering-edge-threshold: 0.7, clustering-resolution: 1.0, ni-test: bootstrap_quantile}}
+  - {name: community_et08, fs_method: CSFS, args: {clustering-method: community, clustering-distance: pearson, clustering-edge-threshold: 0.8, clustering-resolution: 1.0, ni-test: bootstrap_quantile}}
+
+  # ----- Axis 3: linkage (hierarchical + pearson) -----
+  - {name: hier_pearson_median_g3,   fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: median,   clustering-group-size: 3, ni-test: bootstrap_quantile}}
+  - {name: hier_pearson_complete_g3, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: complete, clustering-group-size: 3, ni-test: bootstrap_quantile}}
+
+  # ----- Axis 4: cluster granularity (group_size) -----
+  - {name: hier_pearson_avg_g2, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 2, ni-test: bootstrap_quantile}}
+  - {name: hier_pearson_avg_g5, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 5, ni-test: bootstrap_quantile}}
+
+  # ----- Axis 5: cluster-collapse tier (needs a non-zero margin to accept collapses) -----
+  - {name: anchor_collapse_m05rel, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.05, ni-margin-mode: relative, collapse-redundant: true}}
+
+  # ----- Axis 6: non-inferiority test x margin -----
+  - {name: ni_bq_m02rel, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative}}
+  - {name: ni_bq_m05rel, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.05, ni-margin-mode: relative}}
+  - {name: ni_tt_m0,     fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: t_test}}
+  - {name: ni_tt_m02rel, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: t_test, ni-margin: 0.02, ni-margin-mode: relative}}
+  - {name: ni_tt_m05rel, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: t_test, ni-margin: 0.05, ni-margin-mode: relative}}
+  - {name: ni_wil_m0,     fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: wilcoxon}}
+  - {name: ni_wil_m02rel, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: wilcoxon, ni-margin: 0.02, ni-margin-mode: relative}}
+  - {name: ni_wil_m05rel, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: wilcoxon, ni-margin: 0.05, ni-margin-mode: relative}}
+
+  # Stage 2 (optional, after inspecting Stage 1): fully cross the 2-3 most impactful
+  # axes (e.g. distance x algorithm x group_size). Add the extra config entries here.

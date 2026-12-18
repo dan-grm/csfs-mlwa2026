@@ -1,0 +1,277 @@
+# =============================================================================
+# Paper experiment manifest (MLWA resubmission) — read by src/reproduce.py.
+#
+# experiments: one entry per experiment the paper draws on.
+#   role       paper        evidence for a claim in the paper
+#              supporting   evidence for a preprocessing / design decision stated in the paper
+#              development  led to the frozen configuration (22baac6); not paper evidence
+#   pipeline   benchmark    run_fs_benchmark_grid.py, results = JSON per run under fs_benchmark_results/
+#              renewables   run_paper_experiments.py, results = FSLogger dirs under $LOGS_DIR
+#              analysis     no runs of its own (reads other experiments or the literature study)
+#   configs    grid specs (benchmark) or matrices relative to exp_configs/matrices (renewables).
+#              Expected run counts come from expanding these (reproduce.py verify), not from here.
+#   config_commit  commit that added the config (pre-registration where stated in the file).
+#              Runs before issue 04 did not record the code commit; newer runs write it
+#              (benchmark JSON "git_commit", renewables code_version.json).
+#   analyses   ids from `analyses:` below that produce this experiment's numbers.
+#
+# analyses: run in this order by `reproduce.py analyze all`. {REPORT} = $REPORT_DIR.
+#   needs: what the command reads besides fs_benchmark_results/ (logs/<glob> = $LOGS_DIR subtrees,
+#          datasets = raw EDP/PVOD data; analyses that need datasets are not part of Level 1).
+#
+# Not in the paper (D8): RE5-RE7 (K=3 robust validation), X5 (wontfix), X7 (wontfix, D6),
+# RE8 (D4). Their runs stay in the archive because analyze_avail_filter.py reads them
+# (issue 15 pre-registered checks), but no paper number comes from them.
+# =============================================================================
+
+experiments:
+  # --- Feature-selection benchmark -------------------------------------------
+  - id: Q1
+    title: CSFS configuration screening (clustering x distance x NI test)
+    role: development
+    pipeline: benchmark
+    configs: [exp_configs/fs_grid_q1.yaml]
+    results: fs_benchmark_results/q1
+    config_commit: null
+    analyses: [q1]
+
+  - id: Q2
+    title: CSFS vs SFS, filters and literature baselines (17 datasets)
+    role: paper
+    pipeline: benchmark
+    configs: [exp_configs/fs_grid_q2.yaml]
+    results: fs_benchmark_results/q2      # also holds Q4's csfs_balanced_tight (75 JSONs)
+    config_commit: ab3fbdb               # csfs_balanced -> ni-anchor best in 22baac6 (freeze)
+    analyses: [q2, dev_figures]
+
+  - id: Q3
+    title: NI anchor moving vs best (drift)
+    role: paper
+    pipeline: benchmark
+    configs: [exp_configs/fs_grid_q3_anchor.yaml]
+    results: fs_benchmark_results/q3_anchor
+    config_commit: b0efa75
+    analyses: [x3, dev_figures]          # q3_datasets block of x3_results.json
+
+  - id: Q4
+    title: Tight 1% NI margin (csfs_balanced_tight)
+    role: paper
+    pipeline: benchmark
+    configs: [exp_configs/fs_grid_q4_tight_margin.yaml]
+    results: fs_benchmark_results/q2
+    config_commit: 1baf93d
+    analyses: [q4]
+
+  - id: E1
+    title: Feature-budget sweep (ordering is budget-independent)
+    role: paper
+    pipeline: benchmark
+    configs: [exp_configs/fs_grid_budget_sweep_tier1.yaml, exp_configs/fs_grid_budget_sweep_tier2.yaml]
+    results: fs_benchmark_results/budget_sweep
+    config_commit: b0efa75
+    analyses: [budget]
+
+  - id: E2
+    title: CSFS adaptive feature count on the benchmark
+    role: paper
+    pipeline: benchmark
+    configs: [exp_configs/fs_grid_adaptive.yaml]
+    results: fs_benchmark_results/adaptive
+    config_commit: b0efa75
+    analyses: [budget]
+
+  - id: X2
+    title: Block-strategy ablation / speedup decomposition
+    role: paper
+    pipeline: benchmark
+    configs: [exp_configs/fs_grid_x2_blocks.yaml]
+    results: fs_benchmark_results/x2_blocks
+    config_commit: c8b6a21
+    analyses: [x2]
+
+  - id: X3
+    title: NI anchor original vs best
+    role: paper
+    pipeline: benchmark
+    configs: [exp_configs/fs_grid_x3_anchor.yaml]
+    results: fs_benchmark_results/x3_anchor
+    config_commit: 0497184
+    analyses: [x3]
+
+  - id: X4
+    title: Held-out confirmatory benchmark (OpenML-CTR23, pre-registered)
+    role: paper
+    pipeline: benchmark
+    configs: [exp_configs/fs_grid_confirmatory.yaml]
+    results: fs_benchmark_results/confirmatory
+    config_commit: 5e9b98e
+    analyses: [x4]
+
+  # --- Renewables ------------------------------------------------------------
+  # Wind forecast_available cells come from the availability-filtered re-runs (D7, issue 15,
+  # matrices under avail/); every other cell from the original campaign.
+  - id: RE1
+    title: All methods on 14 assets x {forecast_available, digital_twin} x 3 seeds
+    role: paper
+    pipeline: renewables
+    configs:
+      - renewables_re1_allfeat.yaml
+      - renewables_re1_csfs_quality.yaml
+      - renewables_re1_csfs_balanced.yaml
+      - renewables_re1_csfs_fast.yaml
+      - renewables_re1_sfs.yaml
+      - renewables_re1_filters.yaml
+      - renewables_re1_baselines.yaml
+      - avail/renewables_re1_allfeat_wind_fa.yaml
+      - avail/renewables_re1_csfs_quality_wind_fa.yaml
+      - avail/renewables_re1_csfs_balanced_wind_fa.yaml
+      - avail/renewables_re1_csfs_fast_wind_fa.yaml
+      - avail/renewables_re1_sfs_wind_fa.yaml
+      - avail/renewables_re1_filters_wind_fa.yaml
+      - avail/renewables_re1_baselines_wind_fa.yaml
+    results: [renewables/re1, renewables_avail/re1]
+    config_commit: cb640bd               # avail/: 6a38615
+    analyses: [renewables, avail_filter]
+
+  - id: RE2
+    title: Model sensitivity (mlp)
+    role: paper
+    pipeline: renewables
+    configs: [renewables_re2_mlp.yaml, avail/renewables_re2_mlp_wind_fa.yaml]
+    results: [renewables/re2, renewables_avail/re2]
+    config_commit: cb640bd
+    analyses: [renewables]
+
+  - id: RE3
+    title: Clustering ablation
+    role: paper
+    pipeline: renewables
+    configs: [renewables_re3_clustering.yaml, avail/renewables_re3_clustering_wind_fa.yaml]
+    results: [renewables/re3, renewables_avail/re3]
+    config_commit: cb640bd
+    analyses: [renewables]
+
+  - id: RE4
+    title: CSFS-auto (csfs_balanced + early stopping, K=1) on all 14 assets
+    role: paper
+    pipeline: renewables
+    configs: [renewables_re4_adaptive.yaml, avail/renewables_re4_adaptive_wind_fa.yaml]
+    results: [renewables/re4, renewables_avail/re4]
+    config_commit: cb640bd
+    analyses: [renewables, avail_filter, x8]
+
+  - id: X6
+    title: Full feature set vs literature-standard feature sets
+    role: paper
+    pipeline: renewables
+    configs:
+      - renewables_x6_lit_wind.yaml
+      - renewables_x6_lit_pv.yaml
+      - renewables_x6_dt_avail_allfeat.yaml
+      - renewables_x6_dt_avail_csfs_auto.yaml
+    results: [renewables/x6, renewables/x6_dt_avail]
+    config_commit: 9021fe0
+    analyses: [x6]
+
+  - id: AVAIL
+    title: Wind availability filter (D7) — filtered vs unfiltered wind forecast_available
+    role: supporting
+    pipeline: renewables
+    configs:
+      - avail/renewables_re5_robust_wind_fa.yaml
+      - avail/renewables_re6_csfs_balanced_wind_fa.yaml
+      - avail/renewables_re6_csfs_balanced_robust_wind_fa.yaml
+      - avail/renewables_re6_sfs_wind_fa.yaml
+      - avail/renewables_re7a_adaptive_robust_wind_fa.yaml
+      - avail/renewables_re7b_adaptive_wind_fa.yaml
+      - avail/renewables_re7b_adaptive_robust_wind_fa.yaml
+      - renewables_re5_robust.yaml
+      - renewables_re6_csfs_balanced.yaml
+      - renewables_re6_csfs_balanced_robust.yaml
+      - renewables_re6_sfs.yaml
+      - renewables_re7a_adaptive_robust.yaml
+      - renewables_re7b_adaptive.yaml
+      - renewables_re7b_adaptive_robust.yaml
+    results: [renewables/re5, renewables/re6, renewables/re7,
+              renewables_avail/re5, renewables_avail/re6, renewables_avail/re7]
+    config_commit: 6a38615
+    analyses: [avail_filter]
+    note: RE5-RE7 runs are read by analyze_avail_filter.py's pre-registered checks only (D8).
+
+  - id: DOWNTIME
+    title: Stopped-turbine rows explain the wind calendar features (issue 14)
+    role: supporting
+    pipeline: analysis
+    analyses: [downtime]
+
+  # --- Analysis only -----------------------------------------------------------
+  - id: X1
+    title: Feature usage in the literature
+    role: paper
+    pipeline: analysis
+    analyses: [x1]
+
+  - id: X8
+    title: Domain insights (selection frequency, certified removals, blade pitch)
+    role: paper
+    pipeline: analysis
+    analyses: [x8]
+
+analyses:
+  - id: q1
+    cmd: uv run ./src/analyze_fs_benchmark.py fs_benchmark_results/q1 --phase q1 --out {REPORT}/fs_q1
+    outputs: [fs_q1]
+  - id: q2
+    cmd: >-
+      uv run ./src/analyze_fs_benchmark.py fs_benchmark_results/q2 --phase q2 --out {REPORT}/fs_q2
+      --exclude-configs csfs_balanced_tight
+    outputs: [fs_q2/q2_stats.json, fs_q2/q2_cd_performance_all.png, fs_q2/q2_cd_runtime_all.png]
+  - id: q4
+    cmd: uv run ./src/analyze_fs_benchmark.py fs_benchmark_results/q2 --phase q2 --out {REPORT}/fs_q4_tight_margin
+    outputs: [fs_q4_tight_margin/q2_stats.json]
+  - id: budget
+    cmd: >-
+      uv run ./src/analyze_budget_sweep.py fs_benchmark_results/budget_sweep
+      --adaptive fs_benchmark_results/adaptive --out {REPORT}/fs_budget
+    outputs: [fs_budget/budget_curves.png, fs_budget/rank_vs_budget.csv]
+  - id: x2
+    cmd: uv run ./src/analyze_fs_x2.py --out {REPORT}/fs_x2 --logs-root {LOGS}/fs_grid
+    needs: [logs/fs_grid/q2/*/csfs_quality, logs/fs_grid/q2/*/csfs_balanced, logs/fs_grid/x2_blocks]
+    outputs: [fs_x2/x2_results.json, fs_x2/x2_speedup_decomposition.csv]
+  - id: x3
+    cmd: uv run ./src/analyze_fs_x3.py --out {REPORT}/fs_x3
+    outputs: [fs_x3/x3_results.json]
+  - id: dev_figures                     # Q2/Q3 development figures (anchor, year drift, redundancy)
+    cmd: uv run ./src/analyze_dev_figures.py --out {REPORT} --logs-root {LOGS}/fs_grid
+    needs: [logs/fs_grid/q2/year/csfs_quality, logs/fs_grid/q2/year/csfs_fast, logs/fs_grid/q3_anchor/year]
+    outputs: [fs_q3/anchor_validation.png, fs_q2/year_baseline_drift.png, fs_q2/redundancy_vs_variant.png, dev_figures.json]
+  - id: x4
+    cmd: uv run ./src/analyze_fs_confirmatory.py --out {REPORT}/fs_confirmatory
+    outputs: [fs_confirmatory/confirmatory_hypotheses.json, fs_confirmatory/confirmatory_cd_performance.png]
+  - id: renewables
+    cmd:
+      - uv run ./src/analyze_renewables.py collect --view paper --out-dir {REPORT}/renewables_paper
+      - uv run ./src/analyze_renewables.py ledger --view paper --out-dir {REPORT}/renewables_paper
+      - uv run ./src/report_renewables.py --dir {REPORT}/renewables_paper --sections a1 a2 a3 re2 re3 claims valcheck
+    needs: ["logs/renewables/re[1-7]", "logs/renewables/x6*", "logs/renewables_avail/re[1-7]"]
+    outputs: [renewables_paper/a1_cd_stats.json, renewables_paper/a1_rel_rmse_summary.csv,
+              renewables_paper/ledger_summary.csv, renewables_paper/a3_total_fs_runtime.csv]
+  - id: avail_filter
+    cmd: uv run ./src/analyze_avail_filter.py --out {REPORT}/renewables_avail
+    needs: ["logs/renewables/re[1-7]", "logs/renewables/x6*", "logs/renewables_avail/re[1-7]"]
+    outputs: [renewables_avail/avail_filter_results.json, renewables_avail/re1_csfs_fallback_vs_gap.csv]
+  - id: x6
+    cmd: uv run ./src/analyze_x6.py --out {REPORT}/x6
+    needs: ["logs/renewables/re[1-7]", "logs/renewables/x6*", "logs/renewables_avail/re[1-7]"]
+    outputs: [x6/x6_results.json]
+  - id: x8
+    cmd: uv run ./src/analyze_x8.py --out {REPORT}/x8
+    needs: ["logs/renewables/re[1-7]", "logs/renewables/x6*", "logs/renewables_avail/re[1-7]"]
+    outputs: [x8/x8_results.json]
+  - id: x1
+    cmd: uv run ./src/analyze_x1.py --out {REPORT}/x1
+    outputs: [x1/x1_results.json, x1/x1_features_per_paper.png]
+  - id: downtime
+    cmd: uv run ./src/analyze_downtime.py --out-dir {REPORT}/renewables_paper
+    needs: [datasets]                    # refits models on the raw EDP data: Level 2 only
+    outputs: [renewables_paper/downtime.csv]

@@ -1,0 +1,91 @@
+# =============================================================================
+# Confirmatory held-out benchmark (FROZEN_EXPERIMENT_PLAN.md item 1; issue 03 / X4)
+#
+# PRE-REGISTRATION. The commit that adds this file is the pre-registration timestamp:
+# the dataset list, arms, budget, seeds and scoring below were fixed BEFORE any of these
+# datasets was run through any feature selector. CSFS is frozen at 22baac6; nothing here
+# may be changed in response to results from this grid.
+#
+# Source suite: OpenML-CTR23 (Fischer et al., 2023; OpenML study 353, 35 curated
+# regression tasks). Regression only, so all four literature baselines run everywhere.
+#
+# Selection rule (applied to the 35 CTR23 datasets via the OpenML API, 2026-10-23):
+#   1. not in the development suite (excludes california_housing, data_id 44977);
+#   2. 8 <= #features <= 200, counted as the loader produces them (categoricals become
+#      ordinal codes, so #features = OpenML columns - target);
+#   3. >= 1,000 rows after the loader's NA handling (it drops rows with any NA);
+#      Tier-2-style cap max_rows: 50000 for runtime;
+#   4. no column with > 20% missing values.
+#   If more than 12 qualify, keep the 12 with the most features.
+# Outcome: 22 qualify -> the 12 with the most features (cut-off is clean: #12 has 12
+# features, #13-15 have 11). Excluded by rule: fps_benchmark (columns 100% NA),
+# Moneyball (column 80% NA; 114 complete rows), student_performance_por (649 rows),
+# cars (804), energy_efficiency (768), forest_fires (517), QSAR_fish_toxicity (6 f),
+# airfoil_self_noise (5), cps88wages (6), socmob (5), space_ga (6), auction_verification (7).
+# Qualified but beyond the top 12: white_wine, red_wine, health_insurance (11 f),
+# solar_flare (10), physiochemical_protein, diamonds, brazilian_houses (9), abalone,
+# concrete_compressive_strength, kin8nm (8).
+#
+# Scoring: neg_rmse by default; neg_mae when the target is heavily right-skewed, using the
+# house_16h rule: the top 1% of samples (by squared deviation from the mean) contribute
+# > 30% of the total squared deviation, and the tail is on the right. Decided from target
+# statistics only (house_16h itself: 0.40; california_housing: 0.07):
+#   fifa 0.59 (skew 6.5), video_transcoding 0.44 (4.3), kings_county 0.40 (4.0),
+#   miami_housing 0.33 (3.2)                                         -> neg_mae
+#   cpu_activity 0.21 (skew -3.4, left tail), sarcos 0.17, geo_music 0.12, wave_energy
+#   0.09, pumadyn32nh 0.08, superconductivity 0.08, grid_stability 0.05, naval 0.03
+#                                                                     -> neg_rmse
+#
+# Arms: Q2's csfs_balanced + all Q2 baselines (exact Q2 args), the adaptive-count arm
+# (exact fs_grid_adaptive.yaml args), and csfs_balanced_singletons (exact X2 args,
+# issue 06) so the "do blocks matter" question is also answered on untouched data. The
+# singletons arm is included regardless of the X2 outcome so this pre-registration does
+# not depend on it (required under X2 framing B, optional under A).
+# NI validation folds stay at the default K=1, as in Q2.
+#
+# Runs: 12 datasets x 10 arms x 3 seeds = 360.
+#
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_confirmatory.yaml --dry-run
+#   FS_ESTIMATOR_N_JOBS=2 nohup .venv/bin/python src/run_fs_benchmark_grid.py \
+#       exp_configs/fs_grid_confirmatory.yaml --workers 64 > logs/confirmatory.log 2>&1 &
+# =============================================================================
+
+results_dir: fs_benchmark_results/confirmatory
+eval_models: [lgbm, linear]
+model: lgbm
+n_bootstrap: 100
+seeds: [42, 43, 44]
+
+datasets:
+  # name                                  OpenML data_id, #features, rows
+  - {name: ctr23_geographical_origin_of_music, task: regression, n_features: 0.25}                                    # 44965, 116,  1059
+  - {name: ctr23_superconductivity,       task: regression, n_features: 0.25}                                          # 44964,  81, 21263
+  - {name: ctr23_wave_energy,             task: regression, n_features: 0.25, max_rows: 50000}                         # 44975,  48, 72000
+  - {name: ctr23_pumadyn32nh,             task: regression, n_features: 0.25}                                          # 44981,  32,  8192
+  - {name: ctr23_fifa,                    task: regression, n_features: 0.25, scoring: neg_mae}                        # 45012,  28, 19178
+  - {name: ctr23_cpu_activity,            task: regression, n_features: 0.25}                                          # 44978,  21,  8192
+  - {name: ctr23_kings_county,            task: regression, n_features: 0.25, scoring: neg_mae}                        # 44989,  21, 21613
+  - {name: ctr23_sarcos,                  task: regression, n_features: 0.25}                                          # 44976,  21, 48933
+  - {name: ctr23_video_transcoding,       task: regression, n_features: 0.25, max_rows: 50000, scoring: neg_mae}       # 44974,  18, 68784
+  - {name: ctr23_miami_housing,           task: regression, n_features: 0.25, scoring: neg_mae}                        # 44983,  15, 13932
+  - {name: ctr23_naval_propulsion_plant,  task: regression, n_features: 0.25}                                          # 44969,  14, 11934
+  - {name: ctr23_grid_stability,          task: regression, n_features: 0.25}                                          # 44973,  12, 10000
+
+configs:
+  # ----- CSFS (frozen at 22baac6) -----
+  - {name: csfs_balanced, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative, ni-anchor: best}}
+  # adaptive count: early-stopping picks the size; n_features: 2 is only a floor
+  - {name: csfs_balanced_adaptive, fs_method: CSFS, n_features: 2, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative, ni-anchor: best, early-stopping: true}}
+  # block ablation (X2): same margin/anchor, single-feature blocks
+  - {name: csfs_balanced_singletons, fs_method: CSFS, args: {clustering-method: singletons, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative, ni-anchor: best}}
+
+  # ----- Wrapper / filter methods -----
+  - {name: sfs_backward,   fs_method: SFS,         args: {}}
+  - {name: filter_fvalue,  fs_method: f_value,     args: {}}
+  - {name: filter_mutinfo, fs_method: mutual_info, args: {}}
+
+  # ----- Literature baselines (regression-only; every dataset here is regression) -----
+  - {name: mrmr,      fs_method: mrmr,      tasks: [regression], args: {mrmr-relevance: mi}}
+  - {name: boruta,    fs_method: boruta,    tasks: [regression], args: {}}
+  - {name: powershap, fs_method: powershap, tasks: [regression], args: {powershap-iterations: 10}}
+  - {name: stability, fs_method: stability, tasks: [regression], args: {stability-base: lasso}}

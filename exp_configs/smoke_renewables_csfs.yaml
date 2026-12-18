@@ -1,0 +1,75 @@
+# Smoke/timing run for the renewables pipeline with the frozen csfs_balanced config.
+# Cheapest asset (pv station05, ~5.3k rows) + forecast_available (28 features).
+name: smoke/pv-05_lgbm_n-7_forecast_available_csfs-balanced
+
+# Data splitting
+test_ratio: 0.25
+gap: "1D"
+
+# Parallelism and randomness
+n_jobs: 2
+random_seed: 42
+
+# Resource management
+min_memory_bytes: 20000000000
+
+# Experiment management
+overwrite: true
+dry_run: false
+
+dataset:
+  domain: pv
+  asset_id: "05"
+  type: "forecast_available"
+
+model:
+  name: lgbm
+
+feature_selection:
+  method: CSFS
+  direction: backward
+  clustering:
+    method: hierarchical
+    group_size: 3
+    distance: pearson
+    linkage: average
+    edge_threshold: null
+    resolution: null
+    distance_sample_size: null
+  val_ratio: 0.333333
+  fast_mode: true
+  resume_at_iteration: null
+  n_features: 7  # 25% of 28 forecast_available features
+  non_inferiority:
+    test: bootstrap_quantile
+    margin: 0.02
+    margin_mode: relative
+    anchor: best
+    alpha: 0.05
+    alpha_adjustment: none
+
+hpo:
+  mode: "per_iteration"
+  feature_level_mode: "off"
+  time_budget: null
+  max_iter: 25
+  early_stop: true
+  train_time_limit: 60
+
+warm_start:
+  enabled: false
+  time_budget: null
+  max_iter: null
+  early_stop: true
+
+evaluation:
+  cv: false
+  n_folds: null
+  bootstrapping: true
+  n_bootstrap_samples: 100
+  n_test_fits: 10
+
+report:
+  exclude_figures: false
+  exclude_latex: false
+  exclude_csv: false

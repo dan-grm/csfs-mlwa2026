@@ -1,0 +1,51 @@
+name: smoke/wind-T11_lgbm_n-13_digital_twin_sfs-backward
+test_ratio: 0.25
+gap: 1D
+n_jobs: 2
+random_seed: 42
+min_memory_bytes: 20000000000
+overwrite: true
+dry_run: false
+dataset:
+  domain: wind
+  asset_id: T11
+  type: digital_twin
+model:
+  name: lgbm
+feature_selection:
+  method: SFS
+  direction: backward
+  clustering:
+    method: null
+    group_size: null
+    distance: null
+    linkage: null
+    edge_threshold: null
+    resolution: null
+    distance_sample_size: null
+  val_ratio: 0.333333
+  fast_mode: true
+  resume_at_iteration: null
+  n_features: 13
+hpo:
+  mode: 'on'
+  feature_level_mode: 'off'
+  time_budget: null
+  max_iter: 25
+  early_stop: true
+  train_time_limit: 60
+warm_start:
+  enabled: false
+  time_budget: null
+  max_iter: null
+  early_stop: true
+evaluation:
+  cv: false
+  n_folds: null
+  bootstrapping: true
+  n_bootstrap_samples: 100
+  n_test_fits: 10
+report:
+  exclude_figures: false
+  exclude_latex: false
+  exclude_csv: false

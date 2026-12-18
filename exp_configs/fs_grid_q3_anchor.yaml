@@ -1,0 +1,41 @@
+# =============================================================================
+# Q3 - Validation of the non-inferiority anchor (ni_anchor: moving vs best)
+#
+# Goal: confirm the high-water-mark anchor ('best') closes the cumulative-drift gap
+# on complementary-signal data WITHOUT eroding the wins or runtime on genuine
+# redundancy. The csfs_balanced config (2% relative margin) is the one where the
+# moving baseline drifted on year (Q2); we re-run it under both anchors, controlled
+# on the same seeds and (post-bugfix) code.
+#
+# Three regimes:
+#  - year:                complementary signal -> 'best' should improve quality (and
+#                         cost runtime, correctly declining locally-cheap removals).
+#  - correlated_clusters: true redundancy -> 'best' should match 'moving' on both
+#                         quality and runtime (anchor passes cheaply; the control case).
+#  - covertype:           sparse-per-class multiclass -> check 'best' does not regress.
+#
+# Run with:
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_q3_anchor.yaml --dry-run
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_q3_anchor.yaml --workers 16
+# =============================================================================
+
+results_dir: fs_benchmark_results/q3_anchor
+eval_models: [lgbm, linear]
+model: lgbm
+n_bootstrap: 100
+seeds: [42, 43, 44, 45, 46]   # synthetic default; large real datasets override to 3
+
+datasets:
+  # --- True redundancy (control: 'best' must not erode quality or runtime here) ---
+  - {name: correlated_clusters_k2, task: regression, n_features: 4}
+  - {name: correlated_clusters_k4, task: regression, n_features: 4}
+  - {name: correlated_clusters_k8, task: regression, n_features: 4}
+  # --- Complementary signal (where the moving baseline drifted in Q2) ---
+  - {name: year,      task: regression,     n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+  # --- Sparse-per-class multiclass (regression-free; check no regression) ---
+  - {name: covertype, task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44], scoring: macro_f1}
+
+configs:
+  # csfs_balanced (2% relative margin) under the two anchors, all else identical.
+  - {name: csfs_balanced_moving, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative, ni-anchor: moving}}
+  - {name: csfs_balanced_best,   fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative, ni-anchor: best}}

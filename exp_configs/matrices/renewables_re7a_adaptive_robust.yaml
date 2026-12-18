@@ -1,0 +1,67 @@
+# RE7a - "CSFS-auto" composition test: adaptive feature count (RE4: early_stopping,
+# n_features=2 floor) x environment-robust NI gate (RE5: n_val_folds=3), on the full
+# timeline (window C). Open question this answers: the stricter intersection-union gate
+# passes fewer removals and adaptive mode stops when nothing passes - how many features
+# does the composed method keep, and at what downstream cost/benefit?
+# K=3 is set explicitly (not "auto"): on pv the history gate would resolve K=1
+# (PVOD train spans 114-260 days < 365D), which already exists as RE4 - this matrix is
+# the K=3 arm on both domains so the gate's per-domain choice can be tested, not assumed.
+# Comparisons (all existing): RE4 csfs-balanced-adaptive (K=1), RE5 csfs-balanced-robust
+# (fixed budget), RE1 allfeat/sfs-backward.
+# 7 assets x 2 types x 3 seeds = 42 runs.
+defaults:
+  - ../base.yaml
+
+dimensions:
+  random_seed: [42, 43, 44]
+  n_jobs: 2
+  min_memory_bytes: 20000000000
+
+  dataset:
+    domain: [wind, pv]
+    asset_id: [T01, T06, T07, T11, "00", "03", "07"]
+    type: [forecast_available, digital_twin]
+
+  model:
+    name: lgbm
+
+  feature_selection:
+    method: CSFS
+    direction: backward
+    clustering:
+      method: hierarchical
+      group_size: 3
+      distance: pearson
+      linkage: average
+    n_features: 2
+    early_stopping: true
+    non_inferiority:
+      test: bootstrap_quantile
+      margin: 0.02
+      margin_mode: relative
+      anchor: best
+      alpha: 0.05
+      alpha_adjustment: none
+      n_val_folds: 3
+
+  hpo:
+    mode: per_iteration
+
+constraints:
+  - when: { dataset.domain: wind }
+    then: { dataset.asset_id: [T01, T06, T07, T11] }
+    else: { dataset.asset_id: ["00", "03", "07"] }
+
+naming:
+  separator: "_"
+  base_parts:
+    - field: dataset.domain
+      template: "renewables/re7/{value}"
+    - field: dataset.asset_id
+      join_with: "-"
+    - field: model.name
+    - field: dataset.type
+    - field: feature_selection.method
+      template: "csfs-adaptive-robust"
+    - field: random_seed
+      template: "seed-{value}"

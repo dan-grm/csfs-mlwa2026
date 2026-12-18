@@ -1,0 +1,56 @@
+# X6 (issue 10) - wind digital_twin CSFS-auto with available-only test metrics (D7).
+# CSFS-auto = RE4 args (csfs_balanced + early stopping, K=1; decision D8), filter none, plus
+# evaluation.available_subset_metrics: true. 4 turbines x 3 seeds = 12 runs.
+defaults:
+  - ../base.yaml
+
+dimensions:
+  random_seed: [42, 43, 44]
+  n_jobs: 2
+  min_memory_bytes: 20000000000
+
+  dataset:
+    domain: wind
+    asset_id: [T01, T06, T07, T11]
+    type: digital_twin
+
+  model:
+    name: lgbm
+
+  feature_selection:
+    method: CSFS
+    direction: backward
+    clustering:
+      method: hierarchical
+      group_size: 3
+      distance: pearson
+      linkage: average
+    n_features: 2
+    early_stopping: true
+    non_inferiority:
+      test: bootstrap_quantile
+      margin: 0.02
+      margin_mode: relative
+      anchor: best
+      alpha: 0.05
+      alpha_adjustment: none
+
+  hpo:
+    mode: per_iteration
+
+  evaluation:
+    available_subset_metrics: true
+
+naming:
+  separator: "_"
+  base_parts:
+    - field: dataset.domain
+      template: "renewables/x6_dt_avail/{value}"
+    - field: dataset.asset_id
+      join_with: "-"
+    - field: model.name
+    - field: dataset.type
+    - field: feature_selection.method
+      template: "csfs-balanced-adaptive"
+    - field: random_seed
+      template: "seed-{value}"

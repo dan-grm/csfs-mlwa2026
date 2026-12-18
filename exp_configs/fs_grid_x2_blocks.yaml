@@ -1,0 +1,83 @@
+# =============================================================================
+# X2 - Block-strategy ablation & speedup decomposition (issue 06; framing gate)
+#
+# PRE-REGISTRATION. The commit that adds this file fixes datasets, arms, seeds and
+# budget before any of these arms is run on the development suite. CSFS is frozen at
+# 22baac6; nothing here may be changed in response to results from this grid.
+# Hypotheses and decision rule (framing A/B): .scratch/final-paper-experiments/issues/06-*.md
+# ("Expected result (pre-registered)" and "Decision it triggers"). Restated here so they carry
+# a git timestamp:
+#   - Performance: all CSFS cells at the same margin tie (mean |delta perf_vs_all| <= 0.005,
+#     Wilcoxon p > 0.05).
+#   - Margin 0: hierarchical/singletons runtime ratio 0.8-1.25 (no block speedup).
+#   - Margin 2%: blocks ~1.5-3x faster on wide data (microsoft, year, otto, covertype,
+#     correlated_clusters_k8), ~1x on <=20-feature data; overall geomean ~1.2-1.5x.
+#   - Random vs hierarchical at 2%: similar runtime, perf tie; hierarchical better on
+#     synthetic selection quality.
+#   - Framing A iff hierarchical vs singletons at 2% is faster with paired Wilcoxon on log
+#     runtime p < 0.05 AND geomean speedup >= 1.3x AND mean perf delta >= -0.005; else B.
+# Disclosure: the held-out confirmatory grid (fs_grid_confirmatory.yaml, X4) already
+# contained csfs_balanced_singletons; its analysis (2026-11-13: blocks 1.6x SLOWER than
+# singletons on 12 CTR23 datasets) was seen before this file was written. The hypotheses
+# above were written on 2026-10-22, before that analysis, and are left unchanged.
+#
+# Design: copy of fs_grid_q2.yaml's datasets/seeds/max_rows/scoring/eval_models. Only the
+# NEW arms run here; csfs_quality (hierarchical, m0), csfs_balanced (hierarchical, 2%,
+# best) and sfs_backward are reused from fs_benchmark_results/q2 (same code path, frozen
+# configs). Separate results_dir: sharing q2/ is how Q4 leaked into the "Q2" table.
+# 2x2 factorial margin {0, 2%} x blocks {singletons, hierarchical} + random placebo blocks.
+#
+# Runs: 3 arms x (12 Tier-1 datasets x 5 seeds + 5 Tier-2 x 3 seeds) = 3 x 75 = 225.
+# Estimate ~110-180 run-hours; longest single runs ~6-10 h (otto/helena singletons).
+#
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_x2_blocks.yaml --dry-run
+#   FS_ESTIMATOR_N_JOBS=2 nohup .venv/bin/python src/run_fs_benchmark_grid.py \
+#       exp_configs/fs_grid_x2_blocks.yaml --workers 64 > logs/x2_blocks.log 2>&1 &
+# =============================================================================
+
+results_dir: fs_benchmark_results/x2_blocks
+eval_models: [lgbm, linear]
+model: lgbm
+n_bootstrap: 100
+seeds: [42, 43, 44, 45, 46]   # Tier-1 default; Tier-2 datasets override to 3 seeds
+
+datasets:
+  # --- Tier-1: synthetic ground truth (5 seeds) ---
+  - {name: friedman1,              task: regression,     n_features: 5}
+  - {name: linear_redundant,       task: regression,     n_features: 5}
+  - {name: correlated_clusters_k2, task: regression,     n_features: 4}
+  - {name: correlated_clusters_k4, task: regression,     n_features: 4}
+  - {name: correlated_clusters_k8, task: regression,     n_features: 4}
+  # --- Tier-1: small/medium real (5 seeds, budget = 25% of features) ---
+  # Per-dataset `scoring` overrides the task default (neg_rmse / accuracy) where that
+  # default would be misleading (see fs_grid_q1.yaml for house_16h / gesture_phase):
+  # - jannis: 4 classes, majority 46%, minority 2% -> accuracy ignores the minority
+  #   class almost entirely; macro_f1.
+  # - otto: 9 classes, 8:1 imbalance -> macro_f1.
+  # - covertype: 7 classes, majority ~49%, minority ~0.5% -> macro_f1.
+  # - helena: 100 classes but majority only ~6% -> accuracy is not degenerate, and
+  #   macro metrics over 100 classes (many with tiny support) are too noisy under the
+  #   bootstrap; keep accuracy.
+  # - higgs: balanced binary (53/47) -> accuracy.
+  - {name: diabetes,               task: regression,     n_features: 0.25}
+  - {name: california_housing,     task: regression,     n_features: 0.25}
+  - {name: house_16h,              task: regression,     n_features: 0.25, scoring: neg_mae}
+  - {name: eye_movements,          task: classification, n_features: 0.25}
+  - {name: gesture_phase,          task: classification, n_features: 0.25, scoring: macro_f1}
+  - {name: helena,                 task: classification, n_features: 0.25}
+  - {name: jannis,                 task: classification, n_features: 0.25, scoring: macro_f1}
+  # --- Tier-2: large real (3 seeds, capped at 100k rows) ---
+  - {name: year,                   task: regression,     n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+  - {name: covertype,              task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44], scoring: macro_f1}
+  - {name: higgs,                  task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+  - {name: otto,                   task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44], scoring: macro_f1}
+  # microsoft requires a manual MSLR-WEB10K download; uncomment once it is on disk:
+  - {name: microsoft,            task: regression,     n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+
+configs:
+  # 2x2 factorial margin {0, 2%} x blocks {singletons, hierarchical}; the hierarchical cells
+  # (csfs_quality, csfs_balanced) and sfs_backward are reused from Q2.
+  - {name: csfs_quality_singletons,  fs_method: CSFS, args: {clustering-method: singletons, ni-test: bootstrap_quantile}}
+  - {name: csfs_balanced_singletons, fs_method: CSFS, args: {clustering-method: singletons, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative, ni-anchor: best}}
+  # placebo blocks at the locked margin
+  - {name: csfs_balanced_random,     fs_method: CSFS, args: {clustering-method: random, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative, ni-anchor: best}}

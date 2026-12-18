@@ -1,0 +1,78 @@
+# RE5 - environment-robust NI validation (deliberate v3 un-freeze #2, user-approved 2026-07-08).
+#
+# Root cause addressed: with a single late validation window, calendar features
+# (DayOfYear) validate as strong signal because the previous training year covers the
+# window's day-of-year range (year-over-year seasonal memorization); the failure only
+# appears under inter-annual shift (test period). Early windows expose the fragility
+# (T01: phys+DoY +114% early fold vs -8.5% late fold).
+#
+# Fix: csfs_balanced + non_inferiority.n_val_folds: 3 - three expanding-window
+# validation folds; a candidate must pass the NI test in EVERY window
+# (intersection-union test -> level-alpha overall). No change to the NI criterion,
+# margin, anchor, or clustering.
+#
+# Scope: 4 turbines + 3 stations (RE3 subset) x 2 types x 3 seeds = 42 runs.
+# Compare against RE1 csfs-balanced (and sfs-backward) on the same assets.
+defaults:
+  - ../base.yaml
+
+dimensions:
+  random_seed: [42, 43, 44]
+  n_jobs: 2
+  min_memory_bytes: 20000000000
+
+  dataset:
+    domain: [wind, pv]
+    asset_id: [T01, T06, T07, T11, "00", "03", "07"]
+    type: [forecast_available, digital_twin]
+
+  model:
+    name: lgbm
+
+  feature_selection:
+    method: CSFS
+    direction: backward
+    clustering:
+      method: hierarchical
+      group_size: 3
+      distance: pearson
+      linkage: average
+    n_features: [4, 5, 9, 12]
+    non_inferiority:
+      test: bootstrap_quantile
+      margin: 0.02
+      margin_mode: relative
+      anchor: best
+      alpha: 0.05
+      alpha_adjustment: none
+      n_val_folds: 3
+
+  hpo:
+    mode: per_iteration
+
+constraints:
+  - when: { dataset.domain: wind }
+    then: { dataset.asset_id: [T01, T06, T07, T11] }
+    else: { dataset.asset_id: ["00", "03", "07"] }
+  - when: { dataset.domain: wind, dataset.type: forecast_available }
+    then: { feature_selection.n_features: 4 }
+  - when: { dataset.domain: wind, dataset.type: digital_twin }
+    then: { feature_selection.n_features: 12 }
+  - when: { dataset.domain: pv, dataset.type: forecast_available }
+    then: { feature_selection.n_features: 5 }
+  - when: { dataset.domain: pv, dataset.type: digital_twin }
+    then: { feature_selection.n_features: 9 }
+
+naming:
+  separator: "_"
+  base_parts:
+    - field: dataset.domain
+      template: "renewables/re5/{value}"
+    - field: dataset.asset_id
+      join_with: "-"
+    - field: model.name
+    - field: dataset.type
+    - field: feature_selection.method
+      template: "csfs-balanced-robust"
+    - field: random_seed
+      template: "seed-{value}"

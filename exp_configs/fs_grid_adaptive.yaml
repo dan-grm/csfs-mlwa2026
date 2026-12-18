@@ -1,0 +1,41 @@
+# =============================================================================
+# E2 (slimmed) - CSFS adaptive-count run. CSFS with --early-stopping selects its OWN
+# feature count via the non-inferiority test; n_features=2 is just a floor so the budget
+# does not bind. The resulting len(selected_features) is CSFS's adaptive count, plotted
+# as a dot on the Tier-1/Tier-2 budget curves. (Per the design discussion we do NOT add
+# NI-stopping to the baselines - that would make them CSFS-flavoured rather than
+# independent; baselines stay fixed-budget in the sweep.)
+#
+# No `budgets`: a single run per dataset. Uses the existing (non-sweep) runner path.
+#
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_adaptive.yaml --workers 64
+# =============================================================================
+
+results_dir: fs_benchmark_results/adaptive
+eval_models: [lgbm, linear]
+model: lgbm
+n_bootstrap: 100
+seeds: [42, 43, 44]
+
+datasets:
+  # n_features: 2 acts as a floor; early-stopping determines the actual count.
+  - {name: friedman1,              task: regression,     n_features: 2}
+  - {name: linear_redundant,       task: regression,     n_features: 2}
+  - {name: correlated_clusters_k2, task: regression,     n_features: 2}
+  - {name: correlated_clusters_k4, task: regression,     n_features: 2}
+  - {name: correlated_clusters_k8, task: regression,     n_features: 2}
+  - {name: diabetes,               task: regression,     n_features: 2}
+  - {name: california_housing,     task: regression,     n_features: 2}
+  - {name: house_16h,              task: regression,     n_features: 2, scoring: neg_mae}
+  - {name: eye_movements,          task: classification, n_features: 2}
+  - {name: gesture_phase,          task: classification, n_features: 2, scoring: macro_f1}
+  - {name: year,      task: regression,     n_features: 2, max_rows: 100000}
+  - {name: covertype, task: classification, n_features: 2, max_rows: 100000, scoring: macro_f1}
+  - {name: jannis,    task: classification, n_features: 2, scoring: macro_f1}
+  - {name: otto,      task: classification, n_features: 2, max_rows: 100000, scoring: macro_f1}
+  - {name: helena,    task: classification, n_features: 2}
+  - {name: microsoft, task: regression,     n_features: 2, max_rows: 100000}
+  - {name: higgs,     task: classification, n_features: 2, max_rows: 100000}
+
+configs:
+  - {name: csfs_balanced_adaptive, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative, ni-anchor: best, early-stopping: true}}

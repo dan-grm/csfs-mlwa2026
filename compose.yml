@@ -1,0 +1,66 @@
+services:
+  main:
+    build: .
+    entrypoint: [ "uv", "run", "./src/main.py" ]
+    volumes:
+      - ./src:/app/src
+      - ${REPORT_DIR}:/app/report
+      - ${DATASETS_DIR}:/app/datasets
+      - ${LOGS_DIR}:/app/logs
+      - ${EXP_CONFIG_DIR}:/app/exp_configs
+    environment:
+      - PYTHONPATH=/app/src
+    env_file: .env
+
+  run_paper_experiments:
+    build: .
+    profiles: [ "run_paper_experiments" ]
+    entrypoint: [ "uv", "run", "./src/run_paper_experiments.py", "run", "paper_grid.yaml" ]
+    volumes:
+      - ./src:/app/src
+      - ${DATASETS_DIR}:/app/datasets
+      - ${LOGS_DIR}:/app/logs
+      - ${EXP_CONFIG_DIR}:/app/exp_configs
+    environment:
+      - PYTHONPATH=/app/src
+    env_file: .env
+
+  generate_report:
+    build: .
+    profiles: [ "generate_report" ]
+    entrypoint: [ "uv", "run", "./src/evaluate_notebooks.py" ]
+    volumes:
+      - ./src:/app/src
+      - ${REPORT_DIR}:/app/report
+      - ${DATASETS_DIR}:/app/datasets
+      - ${LOGS_DIR}:/app/logs
+      - ${EXP_CONFIG_DIR}:/app/exp_configs
+      - ${LITERATURE_STUDY_DIR}:/app/literature_study
+    environment:
+      - PYTHONPATH=/app/src
+    env_file: .env
+
+  # Level-1 reproduction of the paper (issue 04): `docker compose run --rm reproduce analyze all`.
+  # Run `reproduce fetch` first (or mount an existing results tree); outputs land in ${REPORT_DIR}.
+  reproduce:
+    build: .
+    profiles: [ "reproduce" ]
+    entrypoint: [ "uv", "run", "./src/reproduce.py" ]
+    command: [ "list" ]
+    volumes:
+      - ./src:/app/src
+      - ./paper:/app/paper
+      - ./exp_configs:/app/exp_configs
+      - ./fs_benchmark_results:/app/fs_benchmark_results
+      - ./literature_study:/app/literature_study
+      - ${REPORT_DIR}:/app/report
+      - ${LOGS_DIR}:/app/logs
+      - ${DATASETS_DIR}:/app/datasets
+    environment:
+      - PYTHONPATH=/app/src
+      - LOGS_DIR=/app/logs
+      - REPORT_DIR=/app/report
+      - DATASETS_DIR=/app/datasets
+      - EXP_CONFIG_DIR=/app/exp_configs
+      - LITERATURE_STUDY_DIR=/app/literature_study
+      - MATPLOTLIB_USETEX=False

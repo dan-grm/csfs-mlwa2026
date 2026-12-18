@@ -1,0 +1,46 @@
+# X6 (issue 10) - wind digital_twin all-features with available-only test metrics (D7).
+# Same as RE1 all-features (wind dt, 46 columns, hpo off), filter none, plus
+# evaluation.available_subset_metrics: true, so dt is also scored on the non-stopped test rows
+# and can be placed on the same rows as the filtered fa runs. 4 turbines x 3 seeds = 12 runs.
+defaults:
+  - ../base.yaml
+
+dimensions:
+  random_seed: [42, 43, 44]
+  n_jobs: 2
+  min_memory_bytes: 20000000000
+
+  dataset:
+    domain: wind
+    asset_id: [T01, T06, T07, T11]
+    type: digital_twin
+
+  model:
+    name: lgbm
+
+  feature_selection:
+    clustering:
+      method: null
+    method: mutual_info
+    direction: null
+    n_features: 46
+
+  hpo:
+    mode: "off"
+
+  evaluation:
+    available_subset_metrics: true
+
+naming:
+  separator: "_"
+  base_parts:
+    - field: dataset.domain
+      template: "renewables/x6_dt_avail/{value}"
+    - field: dataset.asset_id
+      join_with: "-"
+    - field: model.name
+    - field: dataset.type
+    - field: feature_selection.method
+      template: "allfeat"
+    - field: random_seed
+      template: "seed-{value}"

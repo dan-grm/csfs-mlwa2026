@@ -1,0 +1,70 @@
+# =============================================================================
+# X3 - Anchor ablation: ni-anchor original vs best (issue 07)
+#
+# PRE-REGISTRATION. The commit that adds this file fixes datasets, the arm, seeds and
+# budget before this arm is run. CSFS is frozen at 22baac6; nothing here may be changed
+# in response to results from this grid. Hypotheses and decision: .scratch/
+# final-paper-experiments/issues/07-*.md, restated here so they carry a git timestamp:
+#   - original and best coincide whenever no accepted removal improves on the full set
+#     (expected on most real datasets) -> perf tie overall (paired Wilcoxon on
+#     perf_lgbm_vs_all, p > 0.05), runtime ratio ~1.
+#   - Where removing noise improves the validation score (synthetic sets with many
+#     irrelevant features, possibly eye_movements), best ratchets up and is stricter:
+#     keeps slightly more features, slightly slower, test perf >= original.
+#   - Both bound cumulative drift (unlike moving, Q3).
+#   - Decision: tie -> one sentence + appendix table ("best = original + a ratchet");
+#     original significantly better -> reported as a limitation of the default, no
+#     config change (freeze).
+#
+# Design: copy of fs_grid_q2.yaml's datasets/seeds/max_rows/scoring/eval_models; one NEW
+# arm. Compared against Q2 csfs_balanced (identical except ni-anchor: best) and Q3 moving,
+# reused from fs_benchmark_results/q2 and q3_anchor. Separate results_dir.
+#
+# Runs: 1 arm x (12 Tier-1 datasets x 5 seeds + 5 Tier-2 x 3 seeds) = 75. ~25 run-hours.
+#
+#   uv run src/run_fs_benchmark_grid.py exp_configs/fs_grid_x3_anchor.yaml --dry-run
+#   FS_ESTIMATOR_N_JOBS=2 nohup taskset -c 128-255 .venv/bin/python src/run_fs_benchmark_grid.py \
+#       exp_configs/fs_grid_x3_anchor.yaml --workers 56 > logs/x3_anchor.log 2>&1 &
+# =============================================================================
+
+results_dir: fs_benchmark_results/x3_anchor
+eval_models: [lgbm, linear]
+model: lgbm
+n_bootstrap: 100
+seeds: [42, 43, 44, 45, 46]   # Tier-1 default; Tier-2 datasets override to 3 seeds
+
+datasets:
+  # --- Tier-1: synthetic ground truth (5 seeds) ---
+  - {name: friedman1,              task: regression,     n_features: 5}
+  - {name: linear_redundant,       task: regression,     n_features: 5}
+  - {name: correlated_clusters_k2, task: regression,     n_features: 4}
+  - {name: correlated_clusters_k4, task: regression,     n_features: 4}
+  - {name: correlated_clusters_k8, task: regression,     n_features: 4}
+  # --- Tier-1: small/medium real (5 seeds, budget = 25% of features) ---
+  # Per-dataset `scoring` overrides the task default (neg_rmse / accuracy) where that
+  # default would be misleading (see fs_grid_q1.yaml for house_16h / gesture_phase):
+  # - jannis: 4 classes, majority 46%, minority 2% -> accuracy ignores the minority
+  #   class almost entirely; macro_f1.
+  # - otto: 9 classes, 8:1 imbalance -> macro_f1.
+  # - covertype: 7 classes, majority ~49%, minority ~0.5% -> macro_f1.
+  # - helena: 100 classes but majority only ~6% -> accuracy is not degenerate, and
+  #   macro metrics over 100 classes (many with tiny support) are too noisy under the
+  #   bootstrap; keep accuracy.
+  # - higgs: balanced binary (53/47) -> accuracy.
+  - {name: diabetes,               task: regression,     n_features: 0.25}
+  - {name: california_housing,     task: regression,     n_features: 0.25}
+  - {name: house_16h,              task: regression,     n_features: 0.25, scoring: neg_mae}
+  - {name: eye_movements,          task: classification, n_features: 0.25}
+  - {name: gesture_phase,          task: classification, n_features: 0.25, scoring: macro_f1}
+  - {name: helena,                 task: classification, n_features: 0.25}
+  - {name: jannis,                 task: classification, n_features: 0.25, scoring: macro_f1}
+  # --- Tier-2: large real (3 seeds, capped at 100k rows) ---
+  - {name: year,                   task: regression,     n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+  - {name: covertype,              task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44], scoring: macro_f1}
+  - {name: higgs,                  task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+  - {name: otto,                   task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44], scoring: macro_f1}
+  # microsoft requires a manual MSLR-WEB10K download; uncomment once it is on disk:
+  - {name: microsoft,            task: regression,     n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+
+configs:
+  - {name: csfs_balanced_anchor_original, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.02, ni-margin-mode: relative, ni-anchor: original}}

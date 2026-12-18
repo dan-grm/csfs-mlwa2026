@@ -1,0 +1,54 @@
+# =============================================================================
+# Q4 - Tight-margin CSFS variant (ni-margin: 0.01 instead of 0.02)
+#
+# Motivation: csfs_balanced (2% margin) allows whole-cluster removals whose
+# combined signal loss stays just under 2%, even when one cluster member is a
+# mildly complementary feature (~1.5% individual contribution). With a 1% margin
+# such clusters fail the cluster-level NI test and fall to feature-level, where
+# truly redundant features (~0% individual contribution) still pass easily while
+# the complementary feature (>1%) is protected. The hypothesis is that a tighter
+# margin better separates "genuinely redundant" from "correlated-yet-complementary"
+# without changing the algorithm or the NI criterion's philosophy.
+#
+# Config: identical to csfs_balanced except ni-margin: 0.01 (half the slack).
+# Results land in fs_benchmark_results/q2/ under the new config name (no collision
+# with existing Q2 results) so the existing analysis scripts pick them up directly.
+#
+# Compare against (from Q2): csfs_balanced (2%), csfs_quality (0%), sfs_backward.
+#
+# Run with:
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_q4_tight_margin.yaml --dry-run
+#   python src/run_fs_benchmark_grid.py exp_configs/fs_grid_q4_tight_margin.yaml --workers 64
+# =============================================================================
+
+results_dir: fs_benchmark_results/q2
+eval_models: [lgbm, linear]
+model: lgbm
+n_bootstrap: 100
+seeds: [42, 43, 44, 45, 46]
+
+datasets:
+  # --- Tier-1: synthetic ground truth (5 seeds) ---
+  - {name: friedman1,              task: regression,     n_features: 5}
+  - {name: linear_redundant,       task: regression,     n_features: 5}
+  - {name: correlated_clusters_k2, task: regression,     n_features: 4}
+  - {name: correlated_clusters_k4, task: regression,     n_features: 4}
+  - {name: correlated_clusters_k8, task: regression,     n_features: 4}
+  # --- Tier-1: small/medium real (5 seeds, budget = 25% of features) ---
+  - {name: diabetes,               task: regression,     n_features: 0.25}
+  - {name: california_housing,     task: regression,     n_features: 0.25}
+  - {name: house_16h,              task: regression,     n_features: 0.25, scoring: neg_mae}
+  - {name: eye_movements,          task: classification, n_features: 0.25}
+  - {name: gesture_phase,          task: classification, n_features: 0.25, scoring: macro_f1}
+  - {name: helena,                 task: classification, n_features: 0.25}
+  - {name: jannis,                 task: classification, n_features: 0.25, scoring: macro_f1}
+  # --- Tier-2: large real (3 seeds, capped at 100k rows) ---
+  - {name: year,      task: regression,     n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+  - {name: covertype, task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44], scoring: macro_f1}
+  - {name: higgs,     task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+  - {name: otto,      task: classification, n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44], scoring: macro_f1}
+  - {name: microsoft, task: regression,     n_features: 0.25, max_rows: 100000, seeds: [42, 43, 44]}
+
+configs:
+  # 1% relative margin, best anchor — everything else identical to csfs_balanced.
+  - {name: csfs_balanced_tight, fs_method: CSFS, args: {clustering-method: hierarchical, clustering-distance: pearson, clustering-linkage: average, clustering-group-size: 3, ni-test: bootstrap_quantile, ni-margin: 0.01, ni-margin-mode: relative, ni-anchor: best}}
