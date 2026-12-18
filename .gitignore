@@ -13,5 +13,4 @@ datasets
 fs_benchmark_results
 report
 
-# Local markdown issue tracker (docs/agents/issue-tracker.md)
 .scratch/

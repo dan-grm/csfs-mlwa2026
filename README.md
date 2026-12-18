@@ -362,5 +362,5 @@ Unit and integration tests live in `tests/` (top level, run with `uv run pytest`
 
 ## If you need help...
 
-...please open an issue on the GitHub repository. Include details about your environment, steps to reproduce, and any
+...please open an issue on the [GitHub repository](https://github.com/dan-grm/csfs-mlwa2026/issues). Include details about your environment, steps to reproduce, and any
 error messages.

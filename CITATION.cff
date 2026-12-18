@@ -1,0 +1,54 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+title: "CSFS: Cluster-based Sequential Feature Selection with Non-inferiority Tests"
+abstract: >-
+  Code accompanying the paper "Certified Feature Removal: Efficient Backward Feature
+  Selection with Non-inferiority Tests for Wind and PV Power Models". Implements
+  Cluster-based Sequential Feature Selection (CSFS), a backward feature selector that
+  removes clusters of redundant features per iteration, gated by a formal
+  non-inferiority test, together with the experiment pipelines for wind and PV power
+  forecasting and the feature-selection benchmark study.
+authors:
+  - given-names: Daniel
+    family-names: Grillmeyer
+    affiliation: Julius-Maximilians-Universität Würzburg
+    orcid: "https://orcid.org/0009-0009-0997-4227"
+  - given-names: Marius
+    family-names: Hadry
+    affiliation: Julius-Maximilians-Universität Würzburg
+    orcid: "https://orcid.org/0000-0002-3602-5790"
+  - given-names: Michael
+    family-names: Stenger
+    affiliation: Julius-Maximilians-Universität Würzburg
+    orcid: "https://orcid.org/0009-0009-5850-2445"
+  - given-names: Vanessa
+    family-names: Borst
+    affiliation: Julius-Maximilians-Universität Würzburg
+    orcid: "https://orcid.org/0009-0004-7123-7934"
+  - given-names: Veronika
+    family-names: Lesch
+    affiliation: Baden-Wuerttemberg Cooperative State University Mosbach
+    orcid: "https://orcid.org/0000-0001-7481-4099"
+  - given-names: Samuel
+    family-names: Kounev
+    affiliation: Julius-Maximilians-Universität Würzburg
+    orcid: "https://orcid.org/0000-0001-9742-2063"
+license: GPL-3.0-only
+version: 1.0.0
+date-released: "2026-12-18"
+repository-code: "https://github.com/dan-grm/csfs-mlwa2026"
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24533778
+    description: "Archived raw experiment results (Level-1 reproduction archive)"
+keywords:
+  - feature selection
+  - non-inferiority testing
+  - wrapper methods
+  - backward elimination
+  - renewable energy
+  - wind power
+  - photovoltaic power
+# TODO: after acceptance, add a preferred-citation block (type: article) with the
+# journal (Machine Learning with Applications), volume, year and the article DOI.
