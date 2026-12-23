@@ -35,8 +35,8 @@ authors:
     affiliation: Julius-Maximilians-Universität Würzburg
     orcid: "https://orcid.org/0000-0001-9742-2063"
 license: GPL-3.0-only
-version: 1.0.0
-date-released: "2026-12-18"
+version: 1.0.1
+date-released: "2026-12-23"
 repository-code: "https://github.com/dan-grm/csfs-mlwa2026"
 identifiers:
   - type: doi

@@ -129,7 +129,7 @@ FSLogger artifacts the analyses read, without model files) is on Zenodo:
 
 ```bash
 uv run ./src/reproduce.py fetch --url "https://zenodo.org/records/24533778/files/results.tar.gz?download=1" \
-    --sha256 aac1efc2b9dbf4bc709ff1c5c5a4da17f2e204dcb6aadfdeffa288582c82c374
+    --sha256 1a99e5401373174099bfa629b94892ec65127317b3c13b1e2c41cb908b8d6e8d
 uv run ./src/reproduce.py verify all     # every expected run present and complete
 uv run ./src/reproduce.py analyze all    # writes into ${REPORT_DIR}
 # Docker: docker compose run --rm reproduce analyze all
